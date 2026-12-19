@@ -31,12 +31,14 @@ Für macOS (Menüleiste) und Windows (Infobereich).
   <tr>
     <td valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/mac-menu-dark.png">
-        <img src="docs/mac-menu.png" width="380" alt="LoxVersions-Menü auf dem Mac">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/mac-desktop-dark.png">
+        <img src="docs/mac-desktop.png" width="520" alt="LoxVersions in der Mac-Menüleiste">
       </picture>
+      <br><sub>Lebt in der Menüleiste</sub>
     </td>
     <td valign="top">
-      <img src="docs/windows-popup.png" width="380" alt="LoxVersions-Popup unter Windows">
+      <img src="docs/windows-desktop.png" width="260" alt="LoxVersions im Windows-Infobereich">
+      <br><sub>Lebt im Infobereich der Taskleiste</sub>
     </td>
   </tr>
 </table>
