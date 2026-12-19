@@ -72,17 +72,27 @@ func appIcon(_ ctx: CGContext, inset: CGFloat, radius: CGFloat) {
 
 /// Kleines Symbol im 32er Raster, einfarbig; Aussparungen sind transparent.
 func glyph(_ ctx: CGContext, color: CGColor, busy: Bool) {
-    let back = CGRect(x: 12.3, y: 3.3, width: 16.4, height: 16.4)
-    ctx.addPath(rounded(back, 4)); ctx.setStrokeColor(color); ctx.setLineWidth(2.6); ctx.strokePath()
+    // drei Karten: hinten und Mitte als Umriss, vorne gefüllt mit ausgespartem Ring
+    let size: CGFloat = 15.6, step: CGFloat = 5.6, line: CGFloat = 2.2, gap: CGFloat = 1.7
+    let back = CGRect(x: 2 + 2 * step, y: 2.2, width: size, height: size)
+    let middle = back.offsetBy(dx: -step, dy: step)
+    let front = middle.offsetBy(dx: -step, dy: step)
 
-    let front = CGRect(x: 2, y: 12, width: 18, height: 18)
-    ctx.setBlendMode(.clear)
-    ctx.addPath(rounded(front.insetBy(dx: -2, dy: -2), 7)); ctx.fillPath()
-    ctx.setBlendMode(.normal)
-    ctx.addPath(rounded(front, 5)); ctx.setFillColor(color); ctx.fillPath()
+    func clear(_ r: CGRect) {
+        ctx.setBlendMode(.clear)
+        ctx.addPath(rounded(r.insetBy(dx: -gap - line / 2, dy: -gap - line / 2), 4 + gap)); ctx.fillPath()
+        ctx.setBlendMode(.normal)
+    }
+    ctx.setStrokeColor(color); ctx.setLineWidth(line)
+    ctx.addPath(rounded(back, 3.6)); ctx.strokePath()
+    clear(middle)
+    ctx.addPath(rounded(middle, 3.6)); ctx.strokePath()
+    clear(front)
+    ctx.addPath(rounded(front.insetBy(dx: -line / 2, dy: -line / 2), 3.6 + line / 2))
+    ctx.setFillColor(color); ctx.fillPath()
 
     ctx.setBlendMode(.clear)
-    ring(ctx, center: CGPoint(x: front.midX, y: front.midY), outer: 5.8, inner: 3.4, color: color) {
+    ring(ctx, center: CGPoint(x: front.midX, y: front.midY), outer: 5.2, inner: 3.0, color: color) {
         ctx.setBlendMode(.normal); ctx.setFillColor(color)
         ctx.fill(CGRect(x: front.midX, y: front.midY, width: 6, height: 6))
     }
