@@ -21,6 +21,8 @@ public sealed class Store
     /// <summary>Version (oder Dateiname) → Statustext während Prüfung und Installation</summary>
     public Dictionary<string, string> Installing { get; } = new();
     public HashSet<string> Uninstalling { get; } = new();
+    /// <summary>Neuere LoxVersions-Version auf GitHub</summary>
+    public AppRelease? AppUpdate { get; private set; }
     HashSet<string> runningDirs = new(StringComparer.OrdinalIgnoreCase);
 
     public event Action? Changed;
@@ -49,7 +51,7 @@ public sealed class Store
         Directory.CreateDirectory(DownloadsDir);
 
         http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("LoxVersions/1.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"LoxVersions/{AppUpdater.CurrentVersion}");
 
         LoadSettings();
         Load();
@@ -63,6 +65,7 @@ public sealed class Store
     {
         public bool AutoDownload { get; set; }
         public bool DeleteZipAfterInstall { get; set; } = true;
+        public string? NotifiedAppVersion { get; set; }
     }
 
     public bool AutoDownload
@@ -134,6 +137,29 @@ public sealed class Store
             IsChecking = false;
             Changed?.Invoke();
         }
+        await CheckAppUpdateAsync();
+    }
+
+    /// <summary>Fehler hier landen nicht in der Fehlerleiste: dann eben beim nächsten Mal.</summary>
+    async Task CheckAppUpdateAsync()
+    {
+        try { AppUpdate = await AppUpdater.NewerReleaseAsync(http); }
+        catch { AppUpdate = null; }
+        if (AppUpdate is { } release && settings.NotifiedAppVersion != release.Version)
+        {
+            settings.NotifiedAppVersion = release.Version;
+            SaveSettings();
+            Notify?.Invoke($"LoxVersions {release.Version} ist verfügbar",
+                $"Du nutzt {AppUpdater.CurrentVersion}. Download über das Popup.");
+        }
+        Changed?.Invoke();
+    }
+
+    public void OpenAppUpdate(bool releasePage)
+    {
+        if (AppUpdate is not { } release) return;
+        var url = releasePage ? release.PageUrl : release.DownloadUrl ?? release.PageUrl;
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
     }
 
     void Apply(List<FeedItem> items)

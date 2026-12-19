@@ -12,6 +12,8 @@ sealed class PopupForm : Form
     readonly Label checkedLabel;
     readonly Button refreshButton;
     readonly Label[] chipVersions = new Label[3];
+    readonly Panel updatePanel;
+    readonly Label updateLabel;
     readonly Panel errorPanel;
     readonly Label errorLabel;
     readonly FlowLayoutPanel list;
@@ -79,6 +81,17 @@ sealed class PopupForm : Form
         header.Controls.Add(checkedLabel, 0, 2);
         header.SetColumnSpan(checkedLabel, 2);
         root.Controls.Add(header);
+
+        // ---- Hinweis auf neue LoxVersions-Version ----
+        updatePanel = new Panel { Width = ContentWidth, Height = S(40), BackColor = Color.FromArgb(232, 240, 254), Margin = Padding.Empty, Visible = false };
+        updateLabel = new Label { Location = new Point(S(12), S(12)), AutoSize = true, Font = new Font("Segoe UI Semibold", 9f), ForeColor = Color.FromArgb(25, 80, 170) };
+        var updateDownload = new Button { Text = "Laden", AutoSize = true, MinimumSize = new Size(S(64), S(26)) };
+        updateDownload.Location = new Point(ContentWidth - S(76), S(7));
+        updateDownload.Click += (_, _) => store.OpenAppUpdate(releasePage: false);
+        var updateNotes = new LinkLabel { Text = "Was ist neu", AutoSize = true, Location = new Point(ContentWidth - S(160), S(12)) };
+        updateNotes.LinkClicked += (_, _) => store.OpenAppUpdate(releasePage: true);
+        updatePanel.Controls.AddRange([updateDownload, updateNotes, updateLabel]);
+        root.Controls.Add(updatePanel);
 
         // ---- Fehlerleiste ----
         errorPanel = new Panel { Width = ContentWidth, Height = S(40), BackColor = Color.FromArgb(255, 248, 225), Margin = Padding.Empty, Visible = false };
@@ -216,6 +229,9 @@ sealed class PopupForm : Form
         refreshButton.Enabled = !store.IsChecking;
         refreshButton.Text = store.IsChecking ? "…" : "↻";
 
+        updatePanel.Visible = store.AppUpdate != null;
+        updateLabel.Text = store.AppUpdate is { } update ? $"LoxVersions {update.Version} ist verfügbar" : "";
+        tips.SetToolTip(updateLabel, $"Installiert: {AppUpdater.CurrentVersion}");
         errorPanel.Visible = store.LastError != null;
         errorLabel.Text = store.LastError ?? "";
 

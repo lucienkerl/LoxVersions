@@ -1,57 +1,110 @@
+<div align="center">
+
 # LoxVersions
 
-App für macOS und Windows, die mehrere Versionen von **Loxone Config** nebeneinander verwaltet: Release, Beta und Test parallel installiert, jede per Klick startbar. Auf dem Mac lebt sie in der Menüleiste, unter Windows im Infobereich der Taskleiste.
+**Release, Beta und Test von Loxone Config – parallel installiert, mit einem Klick gestartet.**
 
-> Inoffizielles Werkzeug, nicht mit der Loxone Electronics GmbH verbunden. Das Repo enthält keine Loxone-Software; die App lädt die offiziellen Dateien direkt von Loxone.
+Für macOS (Menüleiste) und Windows (Infobereich).
 
-## Funktionen (Mac und Windows)
+[![Release](https://img.shields.io/github/v/release/lucienkerl/LoxVersions?label=Download&color=2ea44f)](../../releases/latest)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue)](LICENSE)
 
-- **Veröffentlichungsstand:** liest alle 30 Minuten den öffentlichen Update-Feed `https://update.loxone.com/updatecheck.xml` und zeigt, welche Version gerade Release, Beta oder Test ist.
-- **Kennzeichnung:** jede Version wird mit dem Level markiert, auf dem sie geladen wurde („geladen als Test“).
-- **Aufstiege:** wird eine Testversion später Beta oder Release, zeigt die App „↑ aus Test“ und schickt eine Mitteilung.
-- **Laden und Installieren:** per Klick oder automatisch. Größe und CRC32 werden gegen den Feed geprüft; installiert wird nur, was gültig von Loxone signiert ist.
-- **Parallel starten:** jede Version läuft als eigene Instanz; ein grüner Punkt zeigt laufende Versionen.
-- **Vorhandene Installationen** werden erkannt und angezeigt (aber nie entfernt).
-- **Setup importieren** für Builds aus anderen Quellen.
+</div>
 
-## macOS
+<table>
+  <tr>
+    <th>macOS</th>
+    <th>Windows</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/mac-menu-dark.png">
+        <img src="docs/mac-menu.png" width="380" alt="LoxVersions-Menü auf dem Mac">
+      </picture>
+    </td>
+    <td valign="top">
+      <img src="docs/windows-popup.png" width="380" alt="LoxVersions-Popup unter Windows">
+    </td>
+  </tr>
+</table>
 
-- Feed-Abschnitt `configmac` (DMG).
-- Installation als `~/Library/Application Support/LoxVersions/versions/<Version>/Loxone Config <Version>.app`.
-- Prüft die Code-Signatur mit Loxones Team-ID `6RTZZ2378K`.
-- Erkennt Installationen in `/Applications` und `~/Applications`.
-- Löschen legt die Version in den Papierkorb.
+## Was die App kann
 
-**Installation:** `LoxVersions-<Version>.dmg` unter [Releases](../../releases) laden, öffnen und `LoxVersions.app` nach „Programme“ ziehen. Voraussetzung: macOS 14 oder neuer, Mac mit Apple Silicon.
+| | |
+|---|---|
+| 📡 **Immer aktuell** | Zeigt, welche Version gerade **Release**, **Beta** oder **Test** ist – direkt aus Loxones Update-Feed, alle 30 Minuten. |
+| 🏷️ **Gekennzeichnet** | Jede Version merkt sich, als was sie geladen wurde: `geladen als Test`. |
+| ⬆️ **Aufstiege** | Wird eine Testversion zur Beta oder zum Release, zeigt die App `↑ aus Test` und meldet sich. |
+| ⬇️ **Ein Klick zum Laden** | Download, Prüfung und Installation in einem Schritt – auf Wunsch automatisch. |
+| 🔒 **Geprüft** | Größe und CRC32 gegen den Feed, Installation nur mit gültiger Loxone-Signatur. |
+| ▶️ **Parallel starten** | Jede Version läuft als eigene Instanz. Ein grüner Punkt zeigt, was gerade läuft. |
+| 🔎 **Findet Vorhandenes** | Bereits installierte Versionen erscheinen automatisch in der Liste. |
+| 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, zeigt die App einen Hinweis mit Download. |
 
-## Windows
+<p align="center">
+  <img src="docs/mac-update.png" width="380" alt="Hinweis auf eine neue LoxVersions-Version">
+</p>
 
-- Feed-Einträge `LoxoneConfigSetup_<Version>.zip`.
-- Installiert über das offizielle Loxone-Setup, still und ohne Verknüpfungen, nach `C:\Program Files (x86)\Loxone\LoxoneConfig<Version>` (dasselbe Schema wie das Setup selbst). Dafür fragt Windows einmal pro Installation nach Administratorrechten.
-- Prüft die Authenticode-Signatur auf „Loxone Electronics GmbH“.
-- Erkennt alle Versionen unter `…\Loxone\` – auch umbenannte Ordner wie `LoxoneConfig17.3.11.10(Release)`; die Version wird aus der `LoxoneConfig.exe` gelesen.
-- Deinstallieren nutzt den Uninstaller der jeweiligen Version (nur für Versionen, die LoxVersions installiert hat).
-- Jede Config-Version hat unter Windows ohnehin eigene Datenordner (`%ProgramData%\Loxone\Loxone Config <Version>`, `%APPDATA%\Loxone\Loxone Config <Version>`).
-- App-Daten: `%LOCALAPPDATA%\LoxVersions\` (`registry.json`, `settings.json`, `downloads\`).
+## So funktioniert's
 
-**Installation:** `LoxVersions-<Version>-win-x64.exe` (bzw. `-win-arm64.exe` für ARM-Geräte) unter [Releases](../../releases) laden und starten – keine Installation nötig, .NET ist enthalten. Die exe ist nicht signiert: bei der SmartScreen-Warnung auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken. Ein zweiter Start der exe öffnet das Popup der laufenden Instanz.
-
-## Selbst bauen
-
+```mermaid
+flowchart LR
+    A[📡 Loxone<br/>Update-Feed] --> B[⬇️ Download]
+    B --> C[🔒 CRC32 +<br/>Signatur]
+    C --> D[📦 Eigener Ordner<br/>pro Version]
+    D --> E[▶️ Starten]
 ```
+
+## Installieren
+
+| | macOS | Windows |
+|---|---|---|
+| **Download** | `LoxVersions-<Version>.dmg` | `LoxVersions-<Version>-win-x64.exe`<br/>(`-win-arm64.exe` für ARM-Geräte) |
+| **Einrichten** | DMG öffnen, App nach „Programme“ ziehen | exe starten – keine Installation, .NET ist enthalten |
+| **Voraussetzung** | macOS 14+, Apple Silicon | Windows 10 / 11 |
+| **Erster Start** | Bei einer Warnung: *Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen* | Bei SmartScreen: *Weitere Informationen → Trotzdem ausführen* |
+
+👉 **[Neueste Version laden](../../releases/latest)**
+
+<details>
+<summary><b>Wo landen die Versionen?</b></summary>
+
+| | macOS | Windows |
+|---|---|---|
+| **Config-Versionen** | `~/Library/Application Support/LoxVersions/versions/<Version>/Loxone Config <Version>.app` | `C:\Program Files (x86)\Loxone\LoxoneConfig<Version>` (wie das Loxone-Setup selbst) |
+| **Erkennt außerdem** | `/Applications`, `~/Applications` | alles unter `…\Loxone\`, auch umbenannte Ordner wie `LoxoneConfig17.3.11.10(Release)` |
+| **App-Daten** | `~/Library/Application Support/LoxVersions/` | `%LOCALAPPDATA%\LoxVersions\` |
+| **Entfernen** | in den Papierkorb | über den Uninstaller der Version (fragt nach Adminrechten) |
+
+Das Level steht bewusst nicht im Ordnernamen – so muss bei einem Aufstieg nichts umbenannt werden.
+
+</details>
+
+<details>
+<summary><b>Bekannte Grenzen</b></summary>
+
+- **Mac:** Alle Config-Versionen teilen sich `~/Library/Application Support/Loxone Config`.
+- **Windows:** Das Loxone-Setup führt nur einen Eintrag „Loxone Config“ in der App-Liste von Windows; er verschwindet, wenn eine Version deinstalliert wird. Die übrigen Versionen bleiben davon unberührt.
+- Der Feed enthält nur die aktuelle Version pro Level. Ältere Versionen, die die App nie im Feed gesehen hat, erscheinen als „unbekannt“.
+
+</details>
+
+<details>
+<summary><b>Selbst bauen</b></summary>
+
+```bash
 ./build.sh             # macOS → build/LoxVersions.app
 ./make-dmg.sh          # macOS → build/LoxVersions-<Version>.dmg
-./windows/build.sh     # Windows (geht auch auf dem Mac) → build/windows/
+./windows/build.sh     # Windows (auch auf dem Mac) → build/windows/
 ```
 
-Benötigt die Swift-Toolchain (Xcode) bzw. das .NET-SDK 10 oder neuer. Bei jedem Tag `v*` baut eine GitHub Action die Windows-exe und hängt sie an das Release.
+Benötigt Xcode bzw. die Swift-Toolchain und das .NET-SDK 10+. Bei jedem Tag `v*` baut eine GitHub Action die Windows-exe und hängt sie an das Release.
 
-## Bekannte Grenzen
+</details>
 
-- **Mac:** Alle Config-Versionen teilen sich `~/Library/Application Support/Loxone Config` (Einstellungen, Logs, Add-ons).
-- **Windows:** Das Loxone-Setup führt nur einen gemeinsamen Eintrag „Loxone Config“ in der Windows-App-Liste; er zeigt auf die zuletzt installierte Version und verschwindet, wenn eine Version deinstalliert wird. Die übrigen Versionen bleiben davon unberührt.
-- Der Feed enthält nur die jeweils aktuelle Version pro Level. Ältere Versionen, die die App nie im Feed gesehen hat, erscheinen als „unbekannt“.
+---
 
-## Lizenz
-
-MIT, siehe [LICENSE](LICENSE).
+<sub>Inoffizielles Werkzeug, nicht mit der Loxone Electronics GmbH verbunden. Das Repo enthält keine Loxone-Software – die App lädt die offiziellen Dateien direkt von Loxone. · Lizenz: [MIT](LICENSE)</sub>

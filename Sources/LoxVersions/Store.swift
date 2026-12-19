@@ -15,6 +15,8 @@ final class Store: ObservableObject {
     @Published private(set) var installing: Set<String> = []
     /// Pfade der gerade laufenden Config-Instanzen
     @Published private(set) var runningPaths: Set<String> = []
+    /// Neuere LoxVersions-Version auf GitHub
+    @Published private(set) var appUpdate: AppRelease?
 
     @Published var autoDownload: Bool {
         didSet { UserDefaults.standard.set(autoDownload, forKey: "autoDownload"); if autoDownload { autoDownloadMissing() } }
@@ -97,6 +99,32 @@ final class Store: ObservableObject {
         } catch {
             lastError = "Feed: \(error.localizedDescription)"
         }
+        await checkAppUpdate()
+    }
+
+    /// Fehler hier sind nicht wichtig genug für die Fehlerleiste: dann eben beim nächsten Mal.
+    private func checkAppUpdate() async {
+        guard let release = try? await AppUpdater.newerRelease() else {
+            appUpdate = nil
+            return
+        }
+        appUpdate = release
+        let key = "notifiedAppVersion"
+        if UserDefaults.standard.string(forKey: key) != release.version {
+            UserDefaults.standard.set(release.version, forKey: key)
+            notify("LoxVersions \(release.version) ist verfügbar",
+                   "Du nutzt \(AppUpdater.currentVersion). Download über das Menü.")
+        }
+    }
+
+    func openAppUpdate() {
+        guard let release = appUpdate else { return }
+        NSWorkspace.shared.open(release.downloadURL ?? release.pageURL)
+    }
+
+    func openAppReleasePage() {
+        guard let release = appUpdate else { return }
+        NSWorkspace.shared.open(release.pageURL)
     }
 
     private func apply(_ items: [FeedItem]) {

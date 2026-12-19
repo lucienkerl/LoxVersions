@@ -23,6 +23,9 @@ struct MenuContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            if let update = store.appUpdate {
+                UpdateBanner(release: update)
+            }
             if let error = store.lastError {
                 ErrorBanner(text: error) { store.lastError = nil }
             }
@@ -226,6 +229,26 @@ struct PublishedChip: View {
                 .foregroundStyle(version == nil ? .secondary : .primary)
         }
         .help(version == nil ? "Keine Mac-Version auf diesem Level veröffentlicht" : "Aktuell veröffentlicht")
+    }
+}
+
+struct UpdateBanner: View {
+    @EnvironmentObject var store: Store
+    let release: AppRelease
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.down.app.fill").foregroundStyle(.blue)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("LoxVersions \(release.version) ist verfügbar").font(.caption.weight(.semibold))
+                Text("Installiert: \(AppUpdater.currentVersion)").font(.caption2).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Was ist neu") { store.openAppReleasePage() }.buttonStyle(.link).font(.caption)
+            Button("Laden") { store.openAppUpdate() }.controlSize(.small)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Color.blue.opacity(0.08))
     }
 }
 
