@@ -1,0 +1,49 @@
+name: Release
+
+# Baut die Windows-App (x64 und ARM64) und hängt sie an das GitHub-Release des Tags.
+# Die Mac-DMG wird lokal mit ./make-dmg.sh gebaut, signiert und notarisiert.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, z. B. v1.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Bauen
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          foreach ($rid in 'win-x64', 'win-arm64') {
+            dotnet publish windows/LoxVersions.Windows -c Release -r $rid -o "out/$rid" -p:Version=$version
+            Copy-Item "out/$rid/LoxVersions.exe" "LoxVersions-$version-$rid.exe"
+          }
+      - name: An Release hängen
+        shell: pwsh
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $env:TAG --title "LoxVersions $($env:TAG.TrimStart('v'))" --generate-notes }
+          gh release upload $env:TAG (Get-ChildItem LoxVersions-*.exe).FullName --clobber
+
+  macos-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen (Prüfung)
+        run: swift build -c release

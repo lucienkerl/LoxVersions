@@ -1,0 +1,495 @@
+using System.Runtime.InteropServices;
+
+namespace LoxVersions;
+
+/// <summary>Das Popup über dem Infobereich – entspricht dem Menü der Mac-Version.</summary>
+sealed class PopupForm : Form
+{
+    readonly Store store;
+    readonly float scale;
+    readonly ToolTip tips = new();
+
+    readonly Label checkedLabel;
+    readonly Button refreshButton;
+    readonly Label[] chipVersions = new Label[3];
+    readonly Panel errorPanel;
+    readonly Label errorLabel;
+    readonly FlowLayoutPanel list;
+    readonly Label emptyLabel;
+    readonly CheckBox autoDownload;
+    readonly CheckBox deleteZip;
+    readonly CheckBox launchAtLogin;
+    readonly List<VersionRow> rows = new();
+    bool updating;
+    bool dialogOpen;
+
+    public event Action? QuitRequested;
+
+    int S(int px) => (int)Math.Round(px * scale);
+    int ContentWidth => S(420);
+
+    public PopupForm(Store store)
+    {
+        this.store = store;
+        scale = DeviceDpi / 96f;
+
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        TopMost = true;
+        StartPosition = FormStartPosition.Manual;
+        BackColor = SystemColors.Window;
+        Font = new Font("Segoe UI", 9f);
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(1);
+
+        var root = new TableLayoutPanel
+        {
+            ColumnCount = 1,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        Controls.Add(root);
+
+        // ---- Kopf ----
+        var header = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Width = ContentWidth, Padding = new Padding(S(12), S(10), S(8), S(6)), Margin = Padding.Empty };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.Controls.Add(new Label { Text = "Loxone Config für Windows", Font = new Font("Segoe UI Semibold", 11f), AutoSize = true, Margin = new Padding(0, S(4), 0, 0) }, 0, 0);
+        refreshButton = new Button { Text = "↻", Width = S(30), Height = S(28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI Symbol", 11f), Margin = Padding.Empty };
+        refreshButton.FlatAppearance.BorderSize = 0;
+        refreshButton.Click += async (_, _) => await store.CheckAsync();
+        tips.SetToolTip(refreshButton, "Jetzt auf neue Versionen prüfen");
+        header.Controls.Add(refreshButton, 1, 0);
+
+        var chips = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, S(6), 0, 0) };
+        foreach (var level in new[] { Level.Release, Level.Beta, Level.Test })
+        {
+            chips.Controls.Add(Badge.Create(level, scale, new Padding(0, 0, S(4), 0)));
+            var label = new Label { AutoSize = true, Font = new Font("Consolas", 9f), Margin = new Padding(0, S(2), S(12), 0) };
+            chipVersions[(int)level] = label;
+            chips.Controls.Add(label);
+        }
+        header.Controls.Add(chips, 0, 1);
+        header.SetColumnSpan(chips, 2);
+        checkedLabel = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, S(6), 0, 0) };
+        header.Controls.Add(checkedLabel, 0, 2);
+        header.SetColumnSpan(checkedLabel, 2);
+        root.Controls.Add(header);
+
+        // ---- Fehlerleiste ----
+        errorPanel = new Panel { Width = ContentWidth, Height = S(40), BackColor = Color.FromArgb(255, 248, 225), Margin = Padding.Empty, Visible = false };
+        errorLabel = new Label { Location = new Point(S(12), S(4)), Size = new Size(ContentWidth - S(48), S(32)), ForeColor = Color.FromArgb(120, 80, 0) };
+        var closeError = new Button { Text = "✕", Location = new Point(ContentWidth - S(32), S(6)), Size = new Size(S(24), S(24)), FlatStyle = FlatStyle.Flat };
+        closeError.FlatAppearance.BorderSize = 0;
+        closeError.Click += (_, _) => { store.LastError = null; RefreshView(); };
+        errorPanel.Controls.Add(errorLabel);
+        errorPanel.Controls.Add(closeError);
+        root.Controls.Add(errorPanel);
+
+        root.Controls.Add(Separator());
+
+        // ---- Liste ----
+        list = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = true,
+            Width = ContentWidth,
+            Margin = Padding.Empty,
+        };
+        emptyLabel = new Label
+        {
+            Text = "Keine Versionen. Prüfe den Feed oder importiere ein Setup.",
+            AutoSize = false, Size = new Size(ContentWidth - S(24), S(40)),
+            ForeColor = SystemColors.GrayText, Margin = new Padding(S(12), S(8), 0, 0),
+        };
+        root.Controls.Add(list);
+        root.Controls.Add(Separator());
+
+        // ---- Fuß ----
+        var footer = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Width = ContentWidth, Padding = new Padding(S(10), S(6), S(10), S(10)), Margin = Padding.Empty, WrapContents = false };
+        autoDownload = new CheckBox { Text = "Neue Versionen automatisch laden", AutoSize = true };
+        autoDownload.CheckedChanged += (_, _) => { if (!updating) store.AutoDownload = autoDownload.Checked; };
+        deleteZip = new CheckBox { Text = "ZIP nach Installation löschen", AutoSize = true };
+        deleteZip.CheckedChanged += (_, _) => { if (!updating) store.DeleteZipAfterInstall = deleteZip.Checked; };
+        launchAtLogin = new CheckBox { Text = "Bei Anmeldung starten", AutoSize = true };
+        launchAtLogin.CheckedChanged += (_, _) => { if (!updating) store.LaunchAtLogin = launchAtLogin.Checked; };
+        footer.Controls.AddRange([autoDownload, deleteZip, launchAtLogin]);
+
+        var buttons = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, Width = ContentWidth - S(20), Margin = new Padding(0, S(6), 0, 0) };
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var import = new Button { Text = "Setup importieren …", AutoSize = true };
+        import.Click += async (_, _) => await ImportAsync();
+        var folder = new Button { Text = "Ordner", AutoSize = true };
+        folder.Click += (_, _) => store.OpenFolder();
+        var quit = new Button { Text = "Beenden", AutoSize = true };
+        quit.Click += (_, _) => QuitRequested?.Invoke();
+        buttons.Controls.Add(import, 0, 0);
+        buttons.Controls.Add(folder, 1, 0);
+        buttons.Controls.Add(quit, 3, 0);
+        footer.Controls.Add(buttons);
+        root.Controls.Add(footer);
+
+        store.Changed += () =>
+        {
+            if (InvokeRequired) BeginInvoke(new Action(RefreshView));
+            else RefreshView();
+        };
+        RefreshView();
+    }
+
+    Control Separator() => new Panel { Height = 1, Width = ContentWidth, BackColor = Color.FromArgb(225, 225, 225), Margin = Padding.Empty };
+
+    // ---------- Anzeigen und Verstecken ----------
+
+    public void Toggle()
+    {
+        if (Visible) Hide();
+        else ShowNearTray();
+    }
+
+    public void ShowNearTray()
+    {
+        store.RescanLocal();
+        RefreshView();
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        Location = new Point(area.Right - Width - S(12), area.Bottom - Height - S(12));
+        Show();
+        Activate();
+    }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        if (!dialogOpen) Hide();
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ClassStyle |= 0x20000; // CS_DROPSHADOW
+            return cp;
+        }
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        var round = 2; // DWMWCP_ROUND (Windows 11)
+        _ = DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using var pen = new Pen(Color.FromArgb(200, 200, 200));
+        e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+    }
+
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    // ---------- Aktualisieren ----------
+
+    void RefreshView()
+    {
+        if (IsDisposed) return;
+        updating = true;
+        SuspendLayout();
+
+        foreach (var level in new[] { Level.Release, Level.Beta, Level.Test })
+        {
+            var version = store.Published(level);
+            chipVersions[(int)level].Text = version ?? "–";
+            chipVersions[(int)level].ForeColor = version == null ? SystemColors.GrayText : SystemColors.ControlText;
+        }
+        checkedLabel.Text = store.LastCheck is { } date ? "Veröffentlichungsstand geprüft " + Relative(date) : "Noch nicht geprüft";
+        refreshButton.Enabled = !store.IsChecking;
+        refreshButton.Text = store.IsChecking ? "…" : "↻";
+
+        errorPanel.Visible = store.LastError != null;
+        errorLabel.Text = store.LastError ?? "";
+
+        var versions = store.VisibleVersions;
+        if (!rows.Select(r => r.VersionId).SequenceEqual(versions.Select(v => v.Version)))
+        {
+            list.Controls.Clear();
+            foreach (var row in rows) row.Dispose();
+            rows.Clear();
+            foreach (var v in versions)
+            {
+                var row = new VersionRow(store, v.Version, scale, ContentWidth - SystemInformation.VerticalScrollBarWidth, this);
+                rows.Add(row);
+                list.Controls.Add(row);
+            }
+            if (rows.Count == 0) list.Controls.Add(emptyLabel);
+        }
+        foreach (var (row, v) in rows.Zip(versions)) row.UpdateFrom(v);
+
+        var rowsHeight = rows.Count == 0 ? emptyLabel.Height + S(16) : rows.Sum(r => r.Height + r.Margin.Vertical);
+        list.Height = Math.Min(rowsHeight, S(440));
+
+        autoDownload.Checked = store.AutoDownload;
+        deleteZip.Checked = store.DeleteZipAfterInstall;
+        launchAtLogin.Checked = store.LaunchAtLogin;
+
+        ResumeLayout(true);
+        updating = false;
+        if (Visible)
+        {
+            var area = Screen.FromControl(this).WorkingArea;
+            Top = Math.Max(area.Top, area.Bottom - Height - S(12));
+        }
+        Invalidate();
+    }
+
+    static string Relative(DateTimeOffset date)
+    {
+        var span = DateTimeOffset.Now - date;
+        if (span.TotalSeconds < 60) return "gerade eben";
+        if (span.TotalMinutes < 60) return $"vor {(int)span.TotalMinutes} Min.";
+        if (span.TotalHours < 24) return $"vor {(int)span.TotalHours} Std.";
+        return $"am {date.LocalDateTime:dd.MM.yyyy HH:mm}";
+    }
+
+    // ---------- Dialoge ----------
+
+    internal T WithDialog<T>(Func<T> show)
+    {
+        dialogOpen = true;
+        try { return show(); }
+        finally { dialogOpen = false; Activate(); }
+    }
+
+    async Task ImportAsync()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Loxone-Config-Setup importieren",
+            Filter = "Loxone-Config-Setup (*.zip;*.exe)|*.zip;*.exe",
+            Multiselect = true,
+        };
+        if (WithDialog(() => dialog.ShowDialog(this)) != DialogResult.OK) return;
+        foreach (var file in dialog.FileNames) await store.ImportAsync(file);
+    }
+
+    internal void OpenProject(ConfigVersion v)
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = $"Projekt mit Loxone Config {v.Version} öffnen",
+            Filter = "Loxone-Projekt (*.Loxone)|*.Loxone|Alle Dateien (*.*)|*.*",
+        };
+        if (WithDialog(() => dialog.ShowDialog(this)) == DialogResult.OK) store.Launch(v, dialog.FileName);
+    }
+
+    internal async Task ConfirmUninstallAsync(ConfigVersion v)
+    {
+        var answer = WithDialog(() => MessageBox.Show(this,
+            $"Loxone Config {v.Version} deinstallieren?\n\nDie Programmdateien in\n{v.InstalledPath}\nwerden entfernt.",
+            "LoxVersions", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2));
+        if (answer == DialogResult.Yes) await store.UninstallAsync(v);
+    }
+}
+
+/// <summary>Eine Zeile pro Version.</summary>
+sealed class VersionRow : UserControl
+{
+    readonly Store store;
+    readonly PopupForm popup;
+    readonly float scale;
+    readonly Label version;
+    readonly Label badge;
+    readonly Label promoted;
+    readonly Label running;
+    readonly Label subtitle;
+    readonly Control[] actionControls;
+    readonly Button primary;
+    readonly Button more;
+    readonly Button cancel;
+    readonly ProgressBar progress;
+    readonly Label statusText;
+    readonly ContextMenuStrip menu = new();
+    readonly ToolStripItem uninstallItem;
+    readonly ToolTip tips = new();
+    ConfigVersion? current;
+
+    public string VersionId { get; }
+
+    int S(int px) => (int)Math.Round(px * scale);
+
+    public VersionRow(Store store, string versionId, float scale, int width, PopupForm popup)
+    {
+        this.store = store;
+        this.popup = popup;
+        this.scale = scale;
+        VersionId = versionId;
+        Width = width;
+        Height = S(54);
+        Margin = Padding.Empty;
+
+        version = new Label { AutoSize = true, Font = new Font("Consolas", 10.5f, FontStyle.Bold), Location = new Point(S(12), S(8)) };
+        badge = Badge.Create(null, scale, Padding.Empty);
+        promoted = new Label { AutoSize = true, ForeColor = Color.FromArgb(200, 100, 0), Font = new Font("Segoe UI Semibold", 8f) };
+        running = new Label { AutoSize = true, Text = "●", ForeColor = Color.FromArgb(40, 170, 80), Font = new Font("Segoe UI", 9f) };
+        tips.SetToolTip(running, "Läuft");
+        subtitle = new Label { AutoSize = false, ForeColor = SystemColors.GrayText, Location = new Point(S(12), S(31)), Size = new Size(width - S(150), S(18)), AutoEllipsis = true };
+
+        primary = new Button { AutoSize = true, MinimumSize = new Size(S(70), S(26)) };
+        primary.Click += (_, _) => OnPrimary();
+        more = new Button { Text = "⋯", Size = new Size(S(30), S(26)) };
+        more.Click += (_, _) => { if (current != null) menu.Show(more, new Point(0, more.Height)); };
+        cancel = new Button { Text = "✕", Size = new Size(S(26), S(26)) };
+        cancel.Click += (_, _) => store.CancelDownload(VersionId);
+        tips.SetToolTip(cancel, "Download abbrechen");
+        progress = new ProgressBar { Size = new Size(S(80), S(14)), Maximum = 100 };
+        statusText = new Label { AutoSize = true, ForeColor = SystemColors.GrayText };
+
+        actionControls = [primary, more, cancel, progress, statusText];
+        foreach (var c in actionControls) c.Visible = false;
+        Controls.AddRange(actionControls);
+        Controls.AddRange([version, badge, promoted, running, subtitle]);
+
+        menu.Items.Add("Projekt öffnen …", null, (_, _) => { if (current != null) popup.OpenProject(current); });
+        menu.Items.Add("Im Explorer zeigen", null, (_, _) => { if (current != null) store.Reveal(current); });
+        menu.Items.Add(new ToolStripSeparator());
+        uninstallItem = menu.Items.Add("Deinstallieren …", null, async (_, _) => { if (current != null) await popup.ConfirmUninstallAsync(current); });
+    }
+
+    void OnPrimary()
+    {
+        if (current == null) return;
+        if (current.IsInstalled) store.Launch(current);
+        else store.Download(current.Version);
+    }
+
+    public void UpdateFrom(ConfigVersion v)
+    {
+        current = v;
+        version.Text = v.Version;
+        Badge.Apply(badge, v.HighestLevel);
+
+        var x = version.Right + S(6);
+        badge.Location = new Point(x, S(10));
+        x = badge.Right + S(6);
+
+        promoted.Visible = v.PromotedFrom != null;
+        if (v.PromotedFrom is { } from)
+        {
+            promoted.Text = $"↑ aus {from.Title()}";
+            promoted.Location = new Point(x, S(11));
+            tips.SetToolTip(promoted, string.Join("\n", v.History.Select(e => $"{e.Level.Title()} seit {e.Date.LocalDateTime:dd.MM.yyyy HH:mm}")));
+            x = promoted.Right + S(6);
+        }
+        running.Visible = store.IsRunning(v);
+        running.Location = new Point(x, S(8));
+
+        subtitle.Text = Subtitle(v);
+        tips.SetToolTip(subtitle, v.InstalledPath ?? "");
+
+        // Aktionen von rechts nach links
+        Control[] shown = [];
+        if (store.Downloads.TryGetValue(v.Version, out var fraction))
+        {
+            progress.Value = Math.Clamp((int)(fraction * 100), 0, 100);
+            shown = [cancel, progress];
+        }
+        else if (store.Installing.TryGetValue(v.Version, out var text))
+        {
+            statusText.Text = text;
+            shown = [statusText];
+        }
+        else if (store.Uninstalling.Contains(v.Version))
+        {
+            statusText.Text = "Deinstalliere …";
+            shown = [statusText];
+        }
+        else if (v.IsInstalled)
+        {
+            primary.Text = store.IsRunning(v) ? "Zeigen" : "Starten";
+            uninstallItem.Visible = !v.IsExternal;
+            uninstallItem.Enabled = store.CanUninstall(v);
+            shown = [more, primary];
+        }
+        else if (v.DownloadUrl != null)
+        {
+            primary.Text = "Laden";
+            shown = [primary];
+        }
+
+        var right = Width - S(10);
+        foreach (var c in actionControls) c.Visible = shown.Contains(c);
+        foreach (var c in shown)
+        {
+            var size = c.AutoSize ? c.PreferredSize : c.Size;
+            if (c is Button && c.AutoSize) size = new Size(Math.Max(size.Width, c.MinimumSize.Width), Math.Max(size.Height, c.MinimumSize.Height));
+            right -= size.Width;
+            c.Location = new Point(right, (Height - size.Height) / 2);
+            right -= S(6);
+        }
+        subtitle.Width = Math.Max(S(60), right - subtitle.Left);
+    }
+
+    static string Subtitle(ConfigVersion v)
+    {
+        var parts = new List<string>();
+        if (v.IsInstalled)
+        {
+            if (v.OriginLevel is { } origin) parts.Add($"geladen als {origin.Title()}");
+            if (v.IsExternal && v.InstalledPath != null) parts.Add($"Ordner {Path.GetFileName(v.InstalledPath.TrimEnd('\\'))}");
+            else if (v.InstalledAt is { } at) parts.Add($"installiert {at.LocalDateTime:dd.MM.yyyy}");
+        }
+        else if (v.Size is { } size)
+        {
+            parts.Add($"verfügbar · {size / 1_000_000} MB");
+        }
+        if (!v.IsPublished && v.History.Count > 0) parts.Add("nicht mehr veröffentlicht");
+        else if (v.History.Count == 0) parts.Add("nie im Feed");
+        return string.Join(" · ", parts);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using var pen = new Pen(Color.FromArgb(235, 235, 235));
+        e.Graphics.DrawLine(pen, S(12), Height - 1, Width, Height - 1);
+    }
+}
+
+/// <summary>Farbiges Level-Kennzeichen.</summary>
+static class Badge
+{
+    public static Label Create(Level? level, float scale, Padding margin)
+    {
+        var label = new Label
+        {
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 7.5f),
+            Padding = new Padding((int)(5 * scale), (int)(1 * scale), (int)(5 * scale), (int)(1 * scale)),
+            Margin = margin,
+        };
+        Apply(label, level);
+        return label;
+    }
+
+    public static void Apply(Label label, Level? level)
+    {
+        label.Text = level?.Title() ?? "unbekannt";
+        (label.ForeColor, label.BackColor) = level switch
+        {
+            Level.Release => (Color.FromArgb(24, 128, 56), Color.FromArgb(230, 244, 234)),
+            Level.Beta => (Color.FromArgb(25, 103, 210), Color.FromArgb(232, 240, 254)),
+            Level.Test => (Color.FromArgb(194, 100, 1), Color.FromArgb(254, 241, 224)),
+            _ => (Color.FromArgb(95, 99, 104), Color.FromArgb(241, 243, 244)),
+        };
+    }
+}
