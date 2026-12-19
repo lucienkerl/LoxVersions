@@ -1,25 +1,99 @@
 name: Release
 
-# Baut die Windows-App (x64 und ARM64) und hängt sie an das GitHub-Release des Tags.
-# Die Mac-DMG wird lokal mit ./make-dmg.sh gebaut, signiert und notarisiert.
+# Baut ein komplettes Release:
+#   - macOS: App mit Developer ID signiert, DMG notarisiert und geheftet
+#   - Windows: exe für x64 und ARM64
+# und veröffentlicht alles als GitHub-Release.
+#
+# Starten: unter "Actions → Release → Run workflow" eine Version eingeben (z. B. 1.2.0)
+#          oder einen Tag pushen:  git tag v1.2.0 && git push origin v1.2.0
+#
+# Benötigte Repository-Secrets (Settings → Secrets and variables → Actions):
+#   MACOS_CERT_P12        Developer-ID-Application-Zertifikat samt Schlüssel als .p12, base64-kodiert
+#   MACOS_CERT_PASSWORD   Passwort der .p12
+#   NOTARY_APPLE_ID       Apple-ID für die Notarisierung
+#   NOTARY_PASSWORD       App-spezifisches Passwort dieser Apple-ID
+
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Release-Tag, z. B. v1.1.0'
+      version:
+        description: 'Version, z. B. 1.2.0'
         required: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', github.event.inputs.version) || github.ref_name }}
+  NOTARY_TEAM_ID: 4JT3V7XVXM
+
 jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zertifikat in temporären Schlüsselbund laden
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERT_P12" ] || [ -z "$MACOS_CERT_PASSWORD" ]; then
+            echo "::error::Secrets MACOS_CERT_P12 und MACOS_CERT_PASSWORD fehlen – siehe Kopf von release.yml"
+            exit 1
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          curl -fsSL -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KEYCHAIN" || true
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          EXISTING=$(security list-keychains -d user | tr -d '"' | xargs)
+          # shellcheck disable=SC2086 # Liste soll aufgeteilt werden
+          security list-keychains -d user -s "$KEYCHAIN" $EXISTING
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+      - name: Bauen, signieren, notarisieren
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+        run: |
+          if [ -z "$NOTARY_APPLE_ID" ] || [ -z "$NOTARY_PASSWORD" ]; then
+            echo "::error::Secrets NOTARY_APPLE_ID und NOTARY_PASSWORD fehlen – siehe Kopf von release.yml"
+            exit 1
+          fi
+          export VERSION="${TAG#v}"
+          export BUILD_NUMBER="${{ github.run_number }}"
+          ./make-dmg.sh
+          xcrun stapler validate "build/LoxVersions-$VERSION.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/LoxVersions-*.dmg
+          if-no-files-found: error
+
+      - name: Schlüsselbund entfernen
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
   windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
     steps:
       - uses: actions/checkout@v4
@@ -32,18 +106,32 @@ jobs:
           $version = $env:TAG.TrimStart('v')
           foreach ($rid in 'win-x64', 'win-arm64') {
             dotnet publish windows/LoxVersions.Windows -c Release -r $rid -o "out/$rid" -p:Version=$version
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Copy-Item "out/$rid/LoxVersions.exe" "LoxVersions-$version-$rid.exe"
           }
-      - name: An Release hängen
-        shell: pwsh
-        run: |
-          gh release view $env:TAG *> $null
-          if ($LASTEXITCODE -ne 0) { gh release create $env:TAG --title "LoxVersions $($env:TAG.TrimStart('v'))" --generate-notes }
-          gh release upload $env:TAG (Get-ChildItem LoxVersions-*.exe).FullName --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: LoxVersions-*.exe
+          if-no-files-found: error
 
-  macos-build:
-    runs-on: macos-latest
+  publish:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Bauen (Prüfung)
-        run: swift build -c release
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release veröffentlichen
+        run: |
+          ls -la dist
+          ( cd dist && sha256sum -- * > SHA256SUMS.txt )
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "LoxVersions ${TAG#v}" --generate-notes
+          fi

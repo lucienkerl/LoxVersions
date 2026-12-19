@@ -2,6 +2,9 @@
 # Baut LoxVersions.app in ./build (ad-hoc signiert).
 set -euo pipefail
 cd "$(dirname "$0")"
+# Version kommt im Release-Workflow aus dem Tag (z. B. v1.2.0 → 1.2.0)
+VERSION=${VERSION:-1.1.0}
+BUILD_NUMBER=${BUILD_NUMBER:-$VERSION}
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/LoxVersions"
 APP=build/LoxVersions.app
@@ -17,8 +20,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>LoxVersions</string>
   <key>CFBundleExecutable</key><string>LoxVersions</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>CFBundleDevelopmentRegion</key><string>de</string>

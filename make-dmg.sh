@@ -5,6 +5,8 @@
 #   SIGN_IDENTITY   Signatur (Standard: erstes "Developer ID Application"-Zertifikat im Schlüsselbund)
 #   NOTARY_PROFILE  notarytool-Profil (Standard: LoxVersions), angelegt mit
 #                   xcrun notarytool store-credentials "LoxVersions" --apple-id … --team-id …
+#   NOTARY_APPLE_ID, NOTARY_PASSWORD, NOTARY_TEAM_ID
+#                   statt des Profils (so im GitHub-Workflow)
 #
 # Ohne Developer-ID-Zertifikat bleibt es bei der Ad-hoc-Signatur aus build.sh,
 # ohne notarytool-Profil wird nur signiert, nicht notarisiert.
@@ -36,14 +38,21 @@ rm -rf "$STAGE"
 if [[ -n "$SIGN_IDENTITY" ]]; then
   codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
 
-  if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+  NOTARY_AUTH=()
+  if [[ -n "${NOTARY_APPLE_ID:-}" && -n "${NOTARY_PASSWORD:-}" && -n "${NOTARY_TEAM_ID:-}" ]]; then
+    NOTARY_AUTH=(--apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_PASSWORD" --team-id "$NOTARY_TEAM_ID")
+  elif xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    NOTARY_AUTH=(--keychain-profile "$NOTARY_PROFILE")
+  fi
+
+  if (( ${#NOTARY_AUTH} > 0 )); then
     echo "Notarisiere (dauert meist 1–5 Minuten) …"
-    xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun notarytool submit "$DMG" "${NOTARY_AUTH[@]}" --wait
     xcrun stapler staple "$DMG"
     xcrun stapler validate "$DMG"
     spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
   else
-    echo "Kein notarytool-Profil \"$NOTARY_PROFILE\": DMG ist signiert, aber nicht notarisiert."
+    echo "Keine Notarisierungs-Zugangsdaten: DMG ist signiert, aber nicht notarisiert."
   fi
 fi
 

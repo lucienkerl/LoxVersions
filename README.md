@@ -101,7 +101,20 @@ Das Level steht bewusst nicht im Ordnernamen – so muss bei einem Aufstieg nich
 ./windows/build.sh     # Windows (auch auf dem Mac) → build/windows/
 ```
 
-Benötigt Xcode bzw. die Swift-Toolchain und das .NET-SDK 10+. Bei jedem Tag `v*` baut eine GitHub Action die Windows-exe und hängt sie an das Release.
+Benötigt Xcode bzw. die Swift-Toolchain und das .NET-SDK 10+. Lokal signiert `make-dmg.sh` mit dem ersten „Developer ID Application“-Zertifikat im Schlüsselbund und notarisiert, wenn ein `notarytool`-Profil „LoxVersions“ existiert.
+
+</details>
+
+<details>
+<summary><b>Release veröffentlichen</b></summary>
+
+Ein Release entsteht komplett in GitHub Actions – signiert, notarisiert, für Mac und Windows:
+
+1. **Actions → Release → Run workflow**, Version eingeben (z. B. `1.2.0`) – oder `git tag v1.2.0 && git push origin v1.2.0`
+2. Nach ca. 10 Minuten steht das Release mit DMG, beiden exe und `SHA256SUMS.txt` bereit.
+3. Die installierten Apps zeigen den Hinweis auf die neue Version.
+
+Einmalig nötige Repository-Secrets: `MACOS_CERT_P12`, `MACOS_CERT_PASSWORD`, `NOTARY_APPLE_ID`, `NOTARY_PASSWORD` (Details im Kopf von [`release.yml`](.github/workflows/release.yml)).
 
 </details>
 
