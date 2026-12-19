@@ -8,9 +8,17 @@
 
 Für macOS (Menüleiste) und Windows (Infobereich).
 
-[![Release](https://img.shields.io/github/v/release/lucienkerl/LoxVersions?label=Download&color=2ea44f)](../../releases/latest)
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
-![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows)
+<br>
+
+[![Download für macOS](https://img.shields.io/badge/Download-macOS_(Apple_Silicon)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions.dmg)
+[![Download für Windows x64](https://img.shields.io/badge/Download-Windows_x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe)
+[![Download für Windows ARM64](https://img.shields.io/badge/Download-Windows_ARM64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe)
+
+<sub>Immer die neueste Version · [alle Releases](../../releases) · macOS 14+ · Windows 10/11</sub>
+
+<br>
+
+[![Release](https://img.shields.io/github/v/release/lucienkerl/LoxVersions?label=Version&color=2ea44f)](../../releases/latest)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue)](LICENSE)
 
 </div>
@@ -64,7 +72,7 @@ flowchart LR
 
 | | macOS | Windows |
 |---|---|---|
-| **Download** | `LoxVersions-<Version>.dmg` | `LoxVersions-<Version>-win-x64.exe`<br/>(`-win-arm64.exe` für ARM-Geräte) |
+| **Download** | [`LoxVersions.dmg`](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions.dmg) | [`LoxVersions-win-x64.exe`](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe)<br/>([`-win-arm64.exe`](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe) für ARM-Geräte) |
 | **Einrichten** | DMG öffnen, App nach „Programme“ ziehen | exe starten – keine Installation, .NET ist enthalten |
 | **Voraussetzung** | macOS 14+, Apple Silicon | Windows 10 / 11 |
 | **Erster Start** | Startet direkt – signiert und von Apple notarisiert | Bei SmartScreen: *Weitere Informationen → Trotzdem ausführen* |
