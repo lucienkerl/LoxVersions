@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 # Version kommt im Release-Workflow aus dem Tag (z. B. v1.2.0 → 1.2.0)
-VERSION=${VERSION:-1.1.0}
+VERSION=${VERSION:-1.2.0}
 BUILD_NUMBER=${BUILD_NUMBER:-$VERSION}
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/LoxVersions"
