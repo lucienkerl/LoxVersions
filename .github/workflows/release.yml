@@ -22,6 +22,10 @@ on:
       version:
         description: 'Version, z. B. 1.2.0'
         required: true
+      publish:
+        description: 'Veröffentlichen (aus = Probelauf: nur bauen, signieren, notarisieren)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -117,6 +121,7 @@ jobs:
 
   publish:
     needs: [macos, windows]
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
