@@ -267,8 +267,17 @@ struct UpdateBanner: View {
                 Text("Installiert: \(AppUpdater.currentVersion)").font(.caption2).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Was ist neu") { store.openAppReleasePage() }.buttonStyle(.link).font(.caption)
-            Button("Laden") { store.openAppUpdate() }.controlSize(.small)
+            if let progress = store.appUpdateProgress {
+                if progress > 1 {
+                    ProgressView().controlSize(.small)
+                    Text("Neustart …").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ProgressView(value: progress).frame(width: 70)
+                }
+            } else {
+                Button("Was ist neu") { store.openAppReleasePage() }.buttonStyle(.link).font(.caption)
+                Button("Installieren") { store.installAppUpdate() }.controlSize(.small)
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Color.blue.opacity(0.08))

@@ -52,7 +52,7 @@ Für macOS (Menüleiste) und Windows (Infobereich).
 | 🔒 **Geprüft** | Größe und CRC32 gegen den Feed, Installation nur mit gültiger Loxone-Signatur. |
 | ▶️ **Parallel starten** | Jede Version läuft als eigene Instanz. Ein grüner Punkt zeigt, was gerade läuft. |
 | 🔎 **Findet Vorhandenes** | Bereits installierte Versionen erscheinen automatisch in der Liste. |
-| 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, zeigt die App einen Hinweis mit Download. |
+| 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, zeigt die App einen Hinweis. Auf dem Mac genügt ein Klick auf **Installieren**: laden, Signatur und Notarisierung prüfen, austauschen, neu starten. |
 
 <p align="center">
   <img src="docs/mac-update.png" width="380" alt="Hinweis auf eine neue LoxVersions-Version">

@@ -17,6 +17,8 @@ final class Store: ObservableObject {
     @Published private(set) var runningPaths: Set<String> = []
     /// Neuere LoxVersions-Version auf GitHub
     @Published private(set) var appUpdate: AppRelease?
+    /// Fortschritt des Ein-Klick-Updates: nil = nichts läuft, 0…1 = Download, > 1 = Installation.
+    @Published private(set) var appUpdateProgress: Double?
 
     @Published var autoDownload: Bool {
         didSet { UserDefaults.standard.set(autoDownload, forKey: "autoDownload"); if autoDownload { autoDownloadMissing() } }
@@ -113,13 +115,28 @@ final class Store: ObservableObject {
         if UserDefaults.standard.string(forKey: key) != release.version {
             UserDefaults.standard.set(release.version, forKey: key)
             notify("LoxVersions \(release.version) ist verfügbar",
-                   "Du nutzt \(AppUpdater.currentVersion). Download über das Menü.")
+                   "Du nutzt \(AppUpdater.currentVersion). Installieren mit einem Klick im Menü.")
         }
     }
 
-    func openAppUpdate() {
-        guard let release = appUpdate else { return }
-        NSWorkspace.shared.open(release.downloadURL ?? release.pageURL)
+    /// Ein-Klick-Update; ohne DMG am Release wird die Release-Seite geöffnet.
+    func installAppUpdate() {
+        guard let release = appUpdate, appUpdateProgress == nil else { return }
+        guard release.downloadURL != nil else { NSWorkspace.shared.open(release.pageURL); return }
+        appUpdateProgress = 0
+        Task {
+            do {
+                let staged = try await SelfUpdater.prepare(release) { value in
+                    Task { @MainActor in self.appUpdateProgress = min(value, 1) }
+                }
+                appUpdateProgress = 2
+                try SelfUpdater.replaceAndRelaunch(staged: staged)
+                NSApp.terminate(nil)
+            } catch {
+                appUpdateProgress = nil
+                lastError = "Update: \(error.localizedDescription)"
+            }
+        }
     }
 
     func openAppReleasePage() {
