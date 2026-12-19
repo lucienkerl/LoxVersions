@@ -18,6 +18,13 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- Icons erzeugt mit: swift tools/make-icons.swift -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\TrayIdle.ico" LogicalName="TrayIdle.ico" />
+    <EmbeddedResource Include="Assets\TrayBusy.ico" LogicalName="TrayBusy.ico" />
+  </ItemGroup>
 
 </Project>

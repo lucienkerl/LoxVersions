@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon.png" width="128" alt="LoxVersions-Icon">
+
 # LoxVersions
 
 **Release, Beta und Test von Loxone Config – parallel installiert, mit einem Klick gestartet.**

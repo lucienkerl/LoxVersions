@@ -20,8 +20,8 @@ sealed class TrayApp : ApplicationContext
         popup = new PopupForm(store);
         _ = popup.Handle; // Fenster-Handle für BeginInvoke anlegen
 
-        idleIcon = DrawIcon(busy: false);
-        busyIcon = DrawIcon(busy: true);
+        idleIcon = LoadIcon("TrayIdle.ico");
+        busyIcon = LoadIcon("TrayBusy.ico");
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Öffnen", null, (_, _) => popup.ShowNearTray());
@@ -80,31 +80,12 @@ sealed class TrayApp : ApplicationContext
         base.Dispose(disposing);
     }
 
-    /// <summary>Drei versetzte Karten (Versionen-Stapel); während Downloads mit grünem Punkt.</summary>
-    static Icon DrawIcon(bool busy)
+    /// <summary>Tray-Icon aus den eingebetteten Ressourcen, in der Größe passend zur Bildschirmskalierung.</summary>
+    static Icon LoadIcon(string name)
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-            Color[] colors = [Color.FromArgb(90, 140, 230), Color.FromArgb(60, 110, 210), Color.FromArgb(30, 80, 180)];
-            for (var i = 0; i < 3; i++)
-            {
-                var rect = new Rectangle(4 + i * 5, 2 + i * 6, 18, 14);
-                using var path = Rounded(rect, 3);
-                using var fill = new SolidBrush(colors[i]);
-                using var pen = new Pen(Color.White, 1.5f);
-                g.FillPath(fill, path);
-                g.DrawPath(pen, path);
-            }
-            if (busy)
-            {
-                using var dot = new SolidBrush(Color.FromArgb(40, 180, 90));
-                g.FillEllipse(dot, 19, 19, 12, 12);
-            }
-        }
-        return Icon.FromHandle(bmp.GetHicon());
+        using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException($"Ressource {name} fehlt");
+        return new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     internal static GraphicsPath Rounded(Rectangle r, int radius)

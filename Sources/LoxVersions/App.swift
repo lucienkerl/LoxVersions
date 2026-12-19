@@ -9,9 +9,32 @@ struct LoxVersionsApp: App {
             MenuContent()
                 .environmentObject(store)
         } label: {
-            Image(systemName: store.isBusy && !store.downloads.isEmpty ? "arrow.down.circle" : "square.stack.3d.up")
+            MenuBarIcon(busy: store.isBusy && !store.downloads.isEmpty)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// Menüleisten-Symbol aus dem App-Bundle (Template, passt sich hell/dunkel an).
+/// Ohne Bundle (z. B. `swift run`) ein SF-Symbol als Ersatz.
+struct MenuBarIcon: View {
+    let busy: Bool
+
+    private static func load(_ name: String) -> NSImage? {
+        guard let image = Bundle.main.image(forResource: name) else { return nil }
+        image.isTemplate = true
+        image.size = NSSize(width: 18, height: 18)
+        return image
+    }
+    private static let idle = load("MenuBarIcon")
+    private static let downloading = load("MenuBarIconBusy")
+
+    var body: some View {
+        if let image = busy ? Self.downloading : Self.idle {
+            Image(nsImage: image)
+        } else {
+            Image(systemName: busy ? "arrow.down.circle" : "square.stack.3d.up")
+        }
     }
 }
 
