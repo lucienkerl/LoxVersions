@@ -45,3 +45,7 @@ Benötigt Xcode bzw. die Swift-Toolchain (Swift 5.10+).
 
 - Alle Config-Versionen teilen sich `~/Library/Application Support/Loxone Config` (Einstellungen, Logs, Add-ons).
 - Der Feed enthält nur die jeweils aktuelle Version pro Level. Ältere Versionen, die die App nie im Feed gesehen hat, erscheinen als „unbekannt“.
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).
