@@ -1,0 +1,246 @@
+import SwiftUI
+
+@main
+struct LoxVersionsApp: App {
+    @StateObject private var store = Store()
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuContent()
+                .environmentObject(store)
+        } label: {
+            Image(systemName: store.isBusy && !store.downloads.isEmpty ? "arrow.down.circle" : "square.stack.3d.up")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+// MARK: - Menü
+
+struct MenuContent: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if let error = store.lastError {
+                ErrorBanner(text: error) { store.lastError = nil }
+            }
+            Divider()
+            list
+            Divider()
+            footer
+        }
+        .frame(width: 380)
+        .onAppear { store.rescanLocal() }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Loxone Config für Mac").font(.headline)
+                Spacer()
+                if store.isChecking {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button { Task { await store.check() } } label: { Image(systemName: "arrow.clockwise") }
+                        .buttonStyle(.borderless)
+                        .help("Jetzt auf neue Versionen prüfen")
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(Level.allCases.reversed()) { level in
+                    PublishedChip(level: level, version: store.published(level))
+                }
+            }
+            Text(checkedText).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(12)
+    }
+
+    private var checkedText: String {
+        guard let date = store.lastCheck else { return "Noch nicht geprüft" }
+        let f = RelativeDateTimeFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        return "Veröffentlichungsstand geprüft " + f.localizedString(for: date, relativeTo: Date())
+    }
+
+    @ViewBuilder private var list: some View {
+        let items = store.visibleVersions
+        if items.isEmpty {
+            Text("Keine Versionen. Prüfe den Feed oder importiere eine DMG.")
+                .font(.callout).foregroundStyle(.secondary)
+                .padding(12)
+        } else {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(items) { v in
+                        VersionRow(version: v)
+                        if v.id != items.last?.id { Divider().padding(.leading, 12) }
+                    }
+                }
+            }
+            .frame(maxHeight: 440)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Neue Versionen automatisch laden", isOn: $store.autoDownload)
+            Toggle("DMG nach Installation löschen", isOn: $store.deleteDMGAfterInstall)
+            Toggle("Bei Anmeldung starten", isOn: Binding(get: { store.launchAtLogin },
+                                                          set: { store.launchAtLogin = $0 }))
+            HStack {
+                Button("DMG importieren …") { store.importDMG() }
+                Button("Ordner") { store.openFolder() }
+                Spacer()
+                Button("Beenden") { NSApp.terminate(nil) }
+            }
+            .padding(.top, 4)
+        }
+        .toggleStyle(.checkbox)
+        .font(.callout)
+        .padding(12)
+    }
+}
+
+// MARK: - Zeile
+
+struct VersionRow: View {
+    @EnvironmentObject var store: Store
+    let version: ConfigVersion
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(version.version).font(.system(.body, design: .monospaced)).fontWeight(.semibold)
+                    LevelBadge(level: version.highestLevel)
+                    if let from = version.promotedFrom {
+                        Text("↑ aus \(from.title)")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
+                            .help(promotionHelp(from: from))
+                    }
+                    if store.isRunning(version) {
+                        Circle().fill(.green).frame(width: 7, height: 7).help("Läuft")
+                    }
+                }
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            actions
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let progress = store.downloads[version.version] {
+            ProgressView(value: progress).frame(width: 70)
+            Button { store.cancelDownload(version.version) } label: { Image(systemName: "xmark.circle.fill") }
+                .buttonStyle(.borderless).help("Download abbrechen")
+        } else if store.installing.contains(version.version) {
+            ProgressView().controlSize(.small)
+            Text("Installiere …").font(.caption).foregroundStyle(.secondary)
+        } else if version.isInstalled {
+            Button(store.isRunning(version) ? "Zeigen" : "Starten") { store.launch(version) }
+                .controlSize(.small)
+            Menu {
+                Button("Projekt öffnen …") { store.openProject(with: version) }
+                Button("Im Finder zeigen") { store.reveal(version) }
+                if !version.isExternal {
+                    Divider()
+                    Button("In den Papierkorb legen") { store.delete(version) }
+                        .disabled(store.isRunning(version))
+                }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+        } else if version.downloadURL != nil {
+            Button("Laden") { store.download(version.version) }.controlSize(.small)
+        }
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if version.isInstalled {
+            if let origin = version.originLevel { parts.append("geladen als \(origin.title)") }
+            if version.isExternal, let path = version.installedPath {
+                parts.append("in \((path as NSString).deletingLastPathComponent)")
+            } else if let date = version.installedAt {
+                parts.append("installiert \(date.formatted(date: .numeric, time: .omitted))")
+            }
+        } else if let size = version.size {
+            parts.append("verfügbar · \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")
+        }
+        if !version.isPublished && !version.history.isEmpty {
+            parts.append("nicht mehr veröffentlicht")
+        } else if version.history.isEmpty {
+            parts.append("nie im Feed")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func promotionHelp(from: Level) -> String {
+        version.history.map { e in
+            "\(e.level.title) seit \(e.date.formatted(date: .abbreviated, time: .shortened))"
+        }.joined(separator: "\n")
+    }
+}
+
+// MARK: - Bausteine
+
+struct LevelBadge: View {
+    let level: Level?
+
+    var body: some View {
+        Text(level?.title ?? "unbekannt")
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(color.opacity(0.18), in: Capsule())
+            .foregroundStyle(color)
+    }
+
+    private var color: Color {
+        switch level {
+        case .release: return .green
+        case .beta: return .blue
+        case .test: return .orange
+        case nil: return .gray
+        }
+    }
+}
+
+struct PublishedChip: View {
+    let level: Level
+    let version: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            LevelBadge(level: level)
+            Text(version ?? "–").font(.caption.monospaced())
+                .foregroundStyle(version == nil ? .secondary : .primary)
+        }
+        .help(version == nil ? "Keine Mac-Version auf diesem Level veröffentlicht" : "Aktuell veröffentlicht")
+    }
+}
+
+struct ErrorBanner: View {
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            Text(text).font(.caption).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button(action: dismiss) { Image(systemName: "xmark") }.buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Color.yellow.opacity(0.1))
+    }
+}
