@@ -65,7 +65,7 @@ flowchart LR
 | **Download** | `LoxVersions-<Version>.dmg` | `LoxVersions-<Version>-win-x64.exe`<br/>(`-win-arm64.exe` für ARM-Geräte) |
 | **Einrichten** | DMG öffnen, App nach „Programme“ ziehen | exe starten – keine Installation, .NET ist enthalten |
 | **Voraussetzung** | macOS 14+, Apple Silicon | Windows 10 / 11 |
-| **Erster Start** | Bei einer Warnung: *Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen* | Bei SmartScreen: *Weitere Informationen → Trotzdem ausführen* |
+| **Erster Start** | Startet direkt – signiert und von Apple notarisiert | Bei SmartScreen: *Weitere Informationen → Trotzdem ausführen* |
 
 👉 **[Neueste Version laden](../../releases/latest)**
 
