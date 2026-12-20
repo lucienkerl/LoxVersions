@@ -3,7 +3,8 @@
 //   swift tools/make-icons.swift
 //
 // Ausgabe:
-//   Resources/AppIcon.icns                      App-Icon macOS
+//   Resources/AppIcon.icns                      App-Icon macOS (klassisch)
+//   Resources/Assets.xcassets                   App-Icon macOS als Asset-Katalog
 //   Resources/MenuBarIcon[Busy][@2x].png        Menüleiste macOS (Template, nur Alpha)
 //   windows/LoxVersions.Windows/Assets/*.ico    App- und Tray-Icons Windows
 //   docs/icon.png                               Icon für die README
@@ -199,6 +200,20 @@ p.arguments = ["-c", "icns", iconset.path, "-o", icns.path]
 try! p.run(); p.waitUntilExit()
 try? FileManager.default.removeItem(at: iconset)
 print("  Resources/AppIcon.icns")
+
+// macOS Asset-Katalog (für Assets.car / CFBundleIconName, wird von build.sh mit actool übersetzt)
+let appiconset = "Resources/Assets.xcassets/AppIcon.appiconset"
+var images: [String] = []
+for base in [16, 32, 128, 256, 512] {
+    for scale in [1, 2] {
+        let name = "icon_\(base)x\(base)\(scale == 2 ? "@2x" : "").png"
+        write(png(render(base * scale, units: 1024) { appIcon($0, inset: 100, radius: 185) }), "\(appiconset)/\(name)")
+        images.append(#"{ "idiom": "mac", "size": "\#(base)x\#(base)", "scale": "\#(scale)x", "filename": "\#(name)" }"#)
+    }
+}
+write(Data("{\n  \"images\": [\n    \(images.joined(separator: ",\n    "))\n  ],\n  \"info\": { \"version\": 1, \"author\": \"xcode\" }\n}\n".utf8),
+      "\(appiconset)/Contents.json")
+write(Data(#"{ "info": { "version": 1, "author": "xcode" } }"#.utf8), "Resources/Assets.xcassets/Contents.json")
 
 // macOS Menüleiste (18 pt)
 for busy in [false, true] {
