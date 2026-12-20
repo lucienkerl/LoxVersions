@@ -357,7 +357,9 @@ final class Store: ObservableObject {
 
     /// Belegter Speicher einer Version in Bytes.
     func diskSize(of v: ConfigVersion) -> Int64 {
-        let dir = versionsDir.appendingPathComponent(v.version, isDirectory: true)
+        let dir = v.isExternal
+            ? URL(fileURLWithPath: v.installedPath ?? "/nonexistent")
+            : versionsDir.appendingPathComponent(v.version, isDirectory: true)
         guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.totalFileAllocatedSizeKey]) else { return 0 }
         var total: Int64 = 0
         for case let url as URL in e {
@@ -387,6 +389,49 @@ final class Store: ObservableObject {
         alert.addButton(withTitle: "Abbrechen")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         for v in items { delete(v) }
+    }
+
+    /// Installierte Versionen, die nie im Feed waren („unbekannt“) und gerade nicht laufen –
+    /// auch solche, die nicht LoxVersions installiert hat (z. B. in /Applications).
+    func unknownCandidates() -> [ConfigVersion] {
+        versions.filter { $0.isInstalled && $0.highestLevel == nil && !isRunning($0) }
+    }
+
+    /// Fragt nach und legt unbekannte Versionen in den Papierkorb.
+    func cleanupUnknown() {
+        let items = unknownCandidates()
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        guard !items.isEmpty else {
+            alert.messageText = "Nichts aufzuräumen"
+            alert.informativeText = "Es gibt keine unbekannten Versionen, die gerade nicht laufen."
+            alert.runModal()
+            return
+        }
+        let total = items.reduce(Int64(0)) { $0 + diskSize(of: $1) }
+        let size = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+        alert.messageText = "\(items.count) unbekannte Version\(items.count == 1 ? "" : "en") entfernen?"
+        alert.informativeText = items.map { "• \($0.version)  \(($0.installedPath ?? "") as NSString).abbreviatingWithTildeInPath)" }
+            .joined(separator: "\n")
+            + "\n\nDiese Versionen waren nie in Loxones Update-Feed. Auch nicht von LoxVersions installierte Apps "
+            + "(z. B. in „Programme“) werden entfernt. Frei werden etwa \(size). Alles kommt in den Papierkorb."
+        alert.addButton(withTitle: "In den Papierkorb")
+        alert.addButton(withTitle: "Abbrechen")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        var failed: [String] = []
+        for v in items {
+            if v.isExternal {
+                guard let path = v.installedPath else { continue }
+                do { try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil) }
+                catch { failed.append(v.version) }
+            } else {
+                delete(v)
+            }
+        }
+        rescanLocal()
+        if !failed.isEmpty {
+            lastError = "Nicht entfernt (fehlende Rechte?): " + failed.joined(separator: ", ")
+        }
     }
 
     // MARK: - Lokaler Bestand

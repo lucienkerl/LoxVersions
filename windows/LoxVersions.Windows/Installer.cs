@@ -141,9 +141,28 @@ public static class Installer
 
     /// <summary>Mehrere Versionen nacheinander deinstallieren – mit nur einer UAC-Abfrage.
     /// Ein Skript ruft je Ordner den Inno-Uninstaller auf und wartet, bis dessen exe weg ist.</summary>
-    public static async Task UninstallManyAsync(IReadOnlyList<string> dirs, CancellationToken ct = default)
+    public static Task UninstallManyAsync(IReadOnlyList<string> dirs, CancellationToken ct = default)
+        => RemoveManyAsync(dirs, [], ct);
+
+    /// <summary>Darf dieser Ordner direkt gelöscht werden? Nur ein Unterordner direkt in …\Loxone mit LoxoneConfig.exe.</summary>
+    public static bool IsDeletableConfigDir(string dir)
     {
-        if (dirs.Count == 0) return;
+        var full = Path.GetFullPath(dir).TrimEnd('\\');
+        var parent = Path.GetDirectoryName(full);
+        var roots = new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
+            .Select(f => Path.Combine(Environment.GetFolderPath(f), "Loxone"));
+        return parent != null && roots.Any(r => parent.Equals(r, StringComparison.OrdinalIgnoreCase))
+            && File.Exists(Path.Combine(full, ExeName));
+    }
+
+    /// <summary>Mit einer UAC-Abfrage: <paramref name="uninstallDirs"/> per Inno-Uninstaller entfernen,
+    /// <paramref name="deleteDirs"/> (fremd installierte, evtl. umbenannte Ordner) direkt löschen.</summary>
+    public static async Task RemoveManyAsync(IReadOnlyList<string> uninstallDirs, IReadOnlyList<string> deleteDirs, CancellationToken ct = default)
+    {
+        var dirs = uninstallDirs;
+        if (dirs.Count == 0 && deleteDirs.Count == 0) return;
+        foreach (var d in deleteDirs)
+            if (!IsDeletableConfigDir(d)) throw new AppException($"Ordner wird aus Sicherheitsgründen nicht gelöscht: {d}");
         var script = Path.Combine(Path.GetTempPath(), $"LoxVersions-cleanup-{Guid.NewGuid():N}.cmd");
         var lines = new List<string> { "@echo off" };
         for (var i = 0; i < dirs.Count; i++)
@@ -156,6 +175,7 @@ public static class Installer
             lines.Add($":wait{i}");
             lines.Add($"if exist \"{exe}\" if %n% lss 240 (ping -n 2 127.0.0.1 >nul & set /a n+=1 & goto wait{i})");
         }
+        foreach (var d in deleteDirs) lines.Add($"rmdir /s /q \"{Path.GetFullPath(d).TrimEnd('\\')}\"");
         await File.WriteAllLinesAsync(script, lines, System.Text.Encoding.Default, ct);
         try
         {
@@ -174,7 +194,7 @@ public static class Installer
         {
             try { File.Delete(script); } catch { }
         }
-        var left = dirs.Where(d => File.Exists(Path.Combine(d, ExeName))).ToList();
+        var left = dirs.Concat(deleteDirs).Where(d => File.Exists(Path.Combine(d, ExeName))).ToList();
         if (left.Count > 0) throw new AppException($"Nicht vollständig entfernt: {string.Join(", ", left.Select(Path.GetFileName))}");
     }
 }

@@ -53,7 +53,7 @@ Für macOS (Menüleiste) und Windows (Infobereich).
 | ⬇️ **Ein Klick zum Laden** | Download, Prüfung und Installation in einem Schritt – auf Wunsch automatisch. |
 | 🔒 **Geprüft** | Größe und CRC32 gegen den Feed, Installation nur mit gültiger Loxone-Signatur. |
 | ▶️ **Parallel starten** | Klick auf eine Version startet sie (oder lädt sie, falls noch nicht da). Jede läuft als eigene Instanz, ein grüner Punkt zeigt, was gerade läuft. |
-| 🧹 **Aufräumen** | Alte Test- und/oder Beta-Versionen mit einem Klick entfernen – die neueste je Kanal, Veröffentlichtes, Laufendes und Releases bleiben. |
+| 🧹 **Aufräumen** | Alte Test- und/oder Beta-Versionen mit einem Klick entfernen – die neueste je Kanal, Veröffentlichtes, Laufendes und Releases bleiben. Dazu „Unbekannte Versionen“: alles, was nie im Update-Feed war (auch selbst installierte oder umbenannte Ordner). |
 | 🔎 **Findet Vorhandenes** | Bereits installierte Versionen erscheinen automatisch in der Liste. |
 | 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, genügt ein Klick auf **Installieren**: laden, prüfen (Mac: Signatur + Notarisierung, Windows: SHA-256), austauschen, neu starten. |
 

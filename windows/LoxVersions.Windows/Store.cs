@@ -443,15 +443,26 @@ public sealed class Store
         catch { return 0; }
     }
 
+    /// <summary>Installierte Versionen, die nie im Feed waren („unbekannt“), nicht laufen und entfernt werden können –
+    /// auch fremd installierte Ordner unter …\Loxone.</summary>
+    public List<ConfigVersion> UnknownCandidates() => Versions
+        .Where(v => v.IsInstalled && v.HighestLevel == null && !IsRunning(v) && !Uninstalling.Contains(v.Version)
+            && (!v.IsExternal || Installer.IsDeletableConfigDir(v.InstalledPath!)))
+        .ToList();
+
     public async Task CleanupAsync(List<ConfigVersion> items)
     {
-        items = items.Where(CanUninstall).ToList();
+        // eigene: Inno-Uninstaller; fremde (evtl. umbenannte Ordner): Ordner direkt löschen
+        var own = items.Where(CanUninstall).ToList();
+        var foreign = items.Where(v => v.IsExternal && v.IsInstalled && !IsRunning(v)
+                                       && Installer.IsDeletableConfigDir(v.InstalledPath!)).ToList();
+        items = own.Concat(foreign).ToList();
         if (items.Count == 0) return;
         foreach (var v in items) Uninstalling.Add(v.Version);
         Changed?.Invoke();
         try
         {
-            await Installer.UninstallManyAsync(items.Select(v => v.InstalledPath!).ToList());
+            await Installer.RemoveManyAsync(own.Select(v => v.InstalledPath!).ToList(), foreign.Select(v => v.InstalledPath!).ToList());
         }
         catch (Exception e)
         {
@@ -464,7 +475,7 @@ public sealed class Store
                 Uninstalling.Remove(v.Version);
                 if (v.InstalledPath != null && !File.Exists(Path.Combine(v.InstalledPath, Installer.ExeName)))
                 {
-                    v.InstalledPath = null; v.InstalledAt = null; v.OriginLevel = null;
+                    v.InstalledPath = null; v.InstalledAt = null; v.OriginLevel = null; v.IsExternal = false;
                     if (v.History.Count == 0) Versions.Remove(v);
                 }
             }

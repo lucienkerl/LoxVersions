@@ -172,6 +172,8 @@ sealed class PopupForm : Form
         cleanupMenu.Items.Add("Alte Test-Versionen …", null, async (_, _) => await CleanupAsync([Level.Test]));
         cleanupMenu.Items.Add("Alte Beta-Versionen …", null, async (_, _) => await CleanupAsync([Level.Beta]));
         cleanupMenu.Items.Add("Alte Test- und Beta-Versionen …", null, async (_, _) => await CleanupAsync([Level.Test, Level.Beta]));
+        cleanupMenu.Items.Add(new ToolStripSeparator());
+        cleanupMenu.Items.Add("Unbekannte Versionen …", null, async (_, _) => await CleanupUnknownAsync());
         cleanup.Click += (_, _) => cleanupMenu.Show(cleanup, new Point(0, cleanup.Height));
         tips.SetToolTip(cleanup, "Ältere Test-/Beta-Versionen entfernen – die neueste je Kanal bleibt");
         var quit = new Button { Text = "Beenden", AutoSize = true };
@@ -375,6 +377,26 @@ sealed class PopupForm : Form
         var answer = WithDialog(() => MessageBox.Show(this,
             $"{items.Count} alte {names}-Version(en) deinstallieren?\n\n{list}\n\nFrei werden etwa {(size >= 1024 ? $"{size / 1024:0.0} GB" : $"{size:0} MB")}. Windows fragt einmal nach Administratorrechten.",
             "Aufräumen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2));
+        if (answer == DialogResult.Yes) await store.CleanupAsync(items);
+    }
+
+    async Task CleanupUnknownAsync()
+    {
+        var items = store.UnknownCandidates();
+        if (items.Count == 0)
+        {
+            WithDialog(() => MessageBox.Show(this, "Es gibt keine unbekannten Versionen, die gerade nicht laufen.",
+                "Nichts aufzuräumen", MessageBoxButtons.OK, MessageBoxIcon.Information));
+            return;
+        }
+        var size = items.Sum(Store.DiskSize) / 1024.0 / 1024.0;
+        var list = string.Join("\n", items.Select(v => $"• {v.Version}  ({Path.GetFileName(v.InstalledPath)})"));
+        var answer = WithDialog(() => MessageBox.Show(this,
+            $"{items.Count} unbekannte Version(en) entfernen?\n\n{list}\n\n" +
+            "Diese Versionen waren nie in Loxones Update-Feed. Auch nicht von LoxVersions installierte Ordner werden gelöscht " +
+            "(Projekte und Einstellungen unter ProgramData/AppData bleiben erhalten). " +
+            $"Frei werden etwa {(size >= 1024 ? $"{size / 1024:0.0} GB" : $"{size:0} MB")}. Windows fragt einmal nach Administratorrechten.",
+            "Aufräumen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2));
         if (answer == DialogResult.Yes) await store.CleanupAsync(items);
     }
 

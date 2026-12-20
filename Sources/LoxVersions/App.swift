@@ -126,6 +126,8 @@ struct MenuContent: View {
                     Button("Alte Test-Versionen …") { store.cleanup(levels: [.test]) }
                     Button("Alte Beta-Versionen …") { store.cleanup(levels: [.beta]) }
                     Button("Alte Test- und Beta-Versionen …") { store.cleanup(levels: [.test, .beta]) }
+                    Divider()
+                    Button("Unbekannte Versionen …") { store.cleanupUnknown() }
                 }
                 .fixedSize()
                 .help("Ältere Test-/Beta-Versionen entfernen – die neueste je Kanal bleibt")
