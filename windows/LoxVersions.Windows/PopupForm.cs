@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace LoxVersions;
@@ -67,18 +68,21 @@ sealed class PopupForm : Form
         tips.SetToolTip(refreshButton, "Jetzt auf neue Versionen prüfen");
         header.Controls.Add(refreshButton, 1, 0);
 
-        var chips = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, S(6), 0, 0) };
+        var publishedLabel = new Label { Text = "Aktuell von Loxone veröffentlicht", AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, S(6), 0, 0) };
+        header.Controls.Add(publishedLabel, 0, 1);
+        header.SetColumnSpan(publishedLabel, 2);
+        var chips = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, S(4), 0, 0) };
         foreach (var level in new[] { Level.Release, Level.Beta, Level.Test })
         {
             chips.Controls.Add(Badge.Create(level, scale, new Padding(0, 0, S(4), 0)));
-            var label = new Label { AutoSize = true, Font = new Font("Consolas", 9f), Margin = new Padding(0, S(2), S(12), 0) };
+            var label = new Label { AutoSize = true, Font = new Font("Consolas", 9f), Margin = new Padding(0, S(2), S(16), 0) };
             chipVersions[(int)level] = label;
             chips.Controls.Add(label);
         }
-        header.Controls.Add(chips, 0, 1);
+        header.Controls.Add(chips, 0, 2);
         header.SetColumnSpan(chips, 2);
         checkedLabel = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, S(6), 0, 0) };
-        header.Controls.Add(checkedLabel, 0, 2);
+        header.Controls.Add(checkedLabel, 0, 3);
         header.SetColumnSpan(checkedLabel, 2);
         root.Controls.Add(header);
 
@@ -147,6 +151,15 @@ sealed class PopupForm : Form
         buttons.Controls.Add(import, 0, 0);
         buttons.Controls.Add(folder, 1, 0);
         buttons.Controls.Add(quit, 3, 0);
+        var appVersion = new LinkLabel
+        {
+            Text = "v" + AppUpdater.CurrentVersion, AutoSize = true, Anchor = AnchorStyles.Right,
+            LinkColor = SystemColors.GrayText, ActiveLinkColor = SystemColors.GrayText,
+            LinkBehavior = LinkBehavior.HoverUnderline, Font = new Font("Segoe UI", 8f), Margin = new Padding(0, 0, S(6), 0),
+        };
+        appVersion.LinkClicked += (_, _) => Process.Start(new ProcessStartInfo("https://github.com/lucienkerl/LoxVersions") { UseShellExecute = true });
+        tips.SetToolTip(appVersion, $"LoxVersions {AppUpdater.CurrentVersion} – öffnet die Projektseite");
+        buttons.Controls.Add(appVersion, 2, 0);
         footer.Controls.Add(buttons);
         root.Controls.Add(footer);
 
@@ -222,10 +235,10 @@ sealed class PopupForm : Form
         foreach (var level in new[] { Level.Release, Level.Beta, Level.Test })
         {
             var version = store.Published(level);
-            chipVersions[(int)level].Text = version ?? "–";
+            chipVersions[(int)level].Text = version ?? "keine";
             chipVersions[(int)level].ForeColor = version == null ? SystemColors.GrayText : SystemColors.ControlText;
         }
-        checkedLabel.Text = store.LastCheck is { } date ? "Veröffentlichungsstand geprüft " + Relative(date) : "Noch nicht geprüft";
+        checkedLabel.Text = store.LastCheck is { } date ? "Geprüft " + Relative(date) : "Noch nicht geprüft";
         refreshButton.Enabled = !store.IsChecking;
         refreshButton.Text = store.IsChecking ? "…" : "↻";
 

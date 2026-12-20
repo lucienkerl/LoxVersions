@@ -74,6 +74,7 @@ struct MenuContent: View {
                         .help("Jetzt auf neue Versionen prüfen")
                 }
             }
+            Text("Aktuell von Loxone veröffentlicht").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 ForEach(Level.allCases.reversed()) { level in
                     PublishedChip(level: level, version: store.published(level))
@@ -88,7 +89,7 @@ struct MenuContent: View {
         guard let date = store.lastCheck else { return "Noch nicht geprüft" }
         let f = RelativeDateTimeFormatter()
         f.locale = Locale(identifier: "de_DE")
-        return "Veröffentlichungsstand geprüft " + f.localizedString(for: date, relativeTo: Date())
+        return "Geprüft " + f.localizedString(for: date, relativeTo: Date())
     }
 
     @ViewBuilder private var list: some View {
@@ -124,6 +125,13 @@ struct MenuContent: View {
                 Button("Beenden") { NSApp.terminate(nil) }
             }
             .padding(.top, 4)
+            HStack {
+                Spacer()
+                Link("LoxVersions \(AppUpdater.currentVersion)",
+                     destination: URL(string: "https://github.com/lucienkerl/LoxVersions")!)
+                    .font(.caption2).foregroundStyle(.tertiary)
+                    .help("Installierte Version – öffnet die Projektseite")
+            }
         }
         .toggleStyle(.checkbox)
         .font(.callout)
@@ -246,12 +254,18 @@ struct PublishedChip: View {
     let version: String?
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             LevelBadge(level: level)
-            Text(version ?? "–").font(.caption.monospaced())
-                .foregroundStyle(version == nil ? .secondary : .primary)
+            if let version {
+                Text(version).font(.caption.monospaced())
+            } else {
+                Text("keine").font(.caption).foregroundStyle(.secondary)
+            }
         }
-        .help(version == nil ? "Keine Mac-Version auf diesem Level veröffentlicht" : "Aktuell veröffentlicht")
+        .padding(.leading, 3).padding(.trailing, 8).padding(.vertical, 3)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
+        .help(version == nil ? "Für den Mac ist auf \(level.title) derzeit keine Version veröffentlicht"
+                             : "Aktuell als \(level.title) veröffentlicht")
     }
 }
 
