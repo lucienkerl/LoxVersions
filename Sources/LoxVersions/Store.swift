@@ -336,6 +336,59 @@ final class Store: ObservableObject {
         save()
     }
 
+    // MARK: - Aufräumen
+
+    /// Alte Versionen der gewählten Kanäle, die gefahrlos weg können: selbst installiert, nicht laufend,
+    /// nicht mehr veröffentlicht, nie Release – und nicht die neueste installierte ihres Kanals.
+    func cleanupCandidates(levels: Set<Level>) -> [ConfigVersion] {
+        let installed = versions.filter { $0.isInstalled && !$0.isExternal }
+        var newest: [Level: String] = [:]
+        for v in installed {
+            guard let level = v.highestLevel else { continue }
+            if newest[level].map({ VersionNumber.isNewer(v.version, than: $0) }) ?? true { newest[level] = v.version }
+        }
+        return installed.filter { v in
+            guard let level = v.highestLevel else { return false } // ohne bekannten Kanal: behalten
+            return levels.contains(level) && level != .release
+                && v.currentLevels.isEmpty && !isRunning(v)
+                && newest[level] != v.version
+        }
+    }
+
+    /// Belegter Speicher einer Version in Bytes.
+    func diskSize(of v: ConfigVersion) -> Int64 {
+        let dir = versionsDir.appendingPathComponent(v.version, isDirectory: true)
+        guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.totalFileAllocatedSizeKey]) else { return 0 }
+        var total: Int64 = 0
+        for case let url as URL in e {
+            total += Int64((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
+        }
+        return total
+    }
+
+    /// Fragt nach und legt die alten Versionen in den Papierkorb.
+    func cleanup(levels: Set<Level>) {
+        let names = levels.sorted().reversed().map(\.title).joined(separator: " und ")
+        let items = cleanupCandidates(levels: levels)
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        guard !items.isEmpty else {
+            alert.messageText = "Nichts aufzuräumen"
+            alert.informativeText = "Es gibt keine älteren \(names)-Versionen, die LoxVersions entfernen kann. Die jeweils neueste, veröffentlichte und laufende Versionen bleiben immer erhalten."
+            alert.runModal()
+            return
+        }
+        let total = items.reduce(Int64(0)) { $0 + diskSize(of: $1) }
+        let size = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+        alert.messageText = "\(items.count) alte \(names)-Version\(items.count == 1 ? "" : "en") entfernen?"
+        alert.informativeText = items.map { "• \($0.version) (\($0.highestLevel?.title ?? "?"))" }.joined(separator: "\n")
+            + "\n\nFrei werden etwa \(size). Die Apps kommen in den Papierkorb."
+        alert.addButton(withTitle: "In den Papierkorb")
+        alert.addButton(withTitle: "Abbrechen")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        for v in items { delete(v) }
+    }
+
     // MARK: - Lokaler Bestand
 
     /// Gleicht die Registry mit der Festplatte ab und übernimmt Installationen aus /Applications.

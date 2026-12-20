@@ -27,6 +27,10 @@ public sealed class Store
 
     public event Action? Changed;
     public event Action<string, string>? Notify;
+    /// <summary>Die App soll sich beenden (nach Update oder Installation startet die neue Instanz).</summary>
+    public event Action? ExitRequested;
+    /// <summary>Ein-Klick-Update: null = nichts läuft, 0…1 = Download, &gt; 1 = Austausch.</summary>
+    public double? AppUpdateProgress { get; private set; }
 
     public string BaseDir { get; }
     public string DownloadsDir { get; }
@@ -54,6 +58,7 @@ public sealed class Store
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"LoxVersions/{AppUpdater.CurrentVersion}");
 
         LoadSettings();
+        FixRunKey();
         Load();
         RescanLocal();
         UpdateRunning();
@@ -66,6 +71,76 @@ public sealed class Store
         public bool AutoDownload { get; set; }
         public bool DeleteZipAfterInstall { get; set; } = true;
         public string? NotifiedAppVersion { get; set; }
+        public bool InstallHintDismissed { get; set; }
+    }
+
+    // ---------- Installation und Update der App selbst ----------
+
+    /// <summary>Hinweis anzeigen, die App fest zu installieren?</summary>
+    public bool ShowInstallHint => !SelfUpdater.IsInstalled && !settings.InstallHintDismissed;
+
+    public void DismissInstallHint()
+    {
+        settings.InstallHintDismissed = true;
+        SaveSettings();
+        Changed?.Invoke();
+    }
+
+    public void InstallSelf()
+    {
+        try
+        {
+            var autostart = LaunchAtLogin;
+            SelfUpdater.InstallSelf();
+            if (autostart) SetRunKey(SelfUpdater.InstalledExe);
+            ExitRequested?.Invoke();
+        }
+        catch (Exception e)
+        {
+            LastError = $"Installation: {e.Message}";
+            Changed?.Invoke();
+        }
+    }
+
+    public async Task InstallAppUpdateAsync()
+    {
+        if (AppUpdate is not { } release || AppUpdateProgress != null) return;
+        if (release.DownloadUrl == null) { OpenAppUpdate(releasePage: true); return; }
+        AppUpdateProgress = 0;
+        Changed?.Invoke();
+        var progress = new Progress<double>(p => { AppUpdateProgress = Math.Min(p, 1); Changed?.Invoke(); });
+        try
+        {
+            await SelfUpdater.UpdateAsync(http, release, progress);
+            AppUpdateProgress = 2;
+            Changed?.Invoke();
+            ExitRequested?.Invoke();
+        }
+        catch (Exception e)
+        {
+            AppUpdateProgress = null;
+            LastError = $"Update: {e.Message}";
+            Changed?.Invoke();
+        }
+    }
+
+    static void SetRunKey(string exe)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        key.SetValue("LoxVersions", $"\"{exe}\"");
+    }
+
+    /// <summary>Autostart auf die laufende exe zeigen lassen, wenn er noch auf eine alte Kopie zeigt.</summary>
+    void FixRunKey()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            if (key?.GetValue("LoxVersions") is string value && SelfUpdater.IsInstalled
+                && !value.Trim('"').Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                SetRunKey(Environment.ProcessPath!);
+        }
+        catch { /* nicht wichtig */ }
     }
 
     public bool AutoDownload
@@ -150,7 +225,7 @@ public sealed class Store
             settings.NotifiedAppVersion = release.Version;
             SaveSettings();
             Notify?.Invoke($"LoxVersions {release.Version} ist verfügbar",
-                $"Du nutzt {AppUpdater.CurrentVersion}. Download über das Popup.");
+                $"Du nutzt {AppUpdater.CurrentVersion}. Installieren mit einem Klick im Popup.");
         }
         Changed?.Invoke();
     }
@@ -346,6 +421,56 @@ public sealed class Store
     {
         var folder = Directory.Exists(Installer.LoxoneRoot) ? Installer.LoxoneRoot : BaseDir;
         Process.Start("explorer.exe", $"\"{folder}\"")?.Dispose();
+    }
+
+    /// <summary>Alte Versionen der gewählten Kanäle, die gefahrlos weg können: selbst installiert, nicht laufend,
+    /// nicht mehr veröffentlicht, nie Release – und nicht die neueste installierte ihres Kanals.</summary>
+    public List<ConfigVersion> CleanupCandidates(IReadOnlyCollection<Level> levels)
+    {
+        var installed = Versions.Where(v => v.IsInstalled && !v.IsExternal).ToList();
+        var newest = installed.Where(v => v.HighestLevel != null)
+            .GroupBy(v => v.HighestLevel!.Value)
+            .ToDictionary(g => g.Key, g => g.Aggregate((a, b) => VersionNumber.Compare(a.Version, b.Version) >= 0 ? a : b).Version);
+        return installed.Where(v => v.HighestLevel is { } level && level != Level.Release && levels.Contains(level)
+                && !v.IsPublished && !IsRunning(v) && newest[level] != v.Version)
+            .ToList();
+    }
+
+    public static long DiskSize(ConfigVersion v)
+    {
+        if (v.InstalledPath is not { } dir || !Directory.Exists(dir)) return 0;
+        try { return new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); }
+        catch { return 0; }
+    }
+
+    public async Task CleanupAsync(List<ConfigVersion> items)
+    {
+        items = items.Where(CanUninstall).ToList();
+        if (items.Count == 0) return;
+        foreach (var v in items) Uninstalling.Add(v.Version);
+        Changed?.Invoke();
+        try
+        {
+            await Installer.UninstallManyAsync(items.Select(v => v.InstalledPath!).ToList());
+        }
+        catch (Exception e)
+        {
+            LastError = $"Aufräumen: {e.Message}";
+        }
+        finally
+        {
+            foreach (var v in items)
+            {
+                Uninstalling.Remove(v.Version);
+                if (v.InstalledPath != null && !File.Exists(Path.Combine(v.InstalledPath, Installer.ExeName)))
+                {
+                    v.InstalledPath = null; v.InstalledAt = null; v.OriginLevel = null;
+                    if (v.History.Count == 0) Versions.Remove(v);
+                }
+            }
+            Save();
+            Changed?.Invoke();
+        }
     }
 
     /// <summary>Nur von LoxVersions installierte, nicht laufende Versionen.</summary>

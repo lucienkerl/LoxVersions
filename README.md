@@ -52,9 +52,10 @@ Für macOS (Menüleiste) und Windows (Infobereich).
 | ⬆️ **Aufstiege** | Wird eine Testversion zur Beta oder zum Release, zeigt die App `↑ aus Test` und meldet sich. |
 | ⬇️ **Ein Klick zum Laden** | Download, Prüfung und Installation in einem Schritt – auf Wunsch automatisch. |
 | 🔒 **Geprüft** | Größe und CRC32 gegen den Feed, Installation nur mit gültiger Loxone-Signatur. |
-| ▶️ **Parallel starten** | Jede Version läuft als eigene Instanz. Ein grüner Punkt zeigt, was gerade läuft. |
+| ▶️ **Parallel starten** | Klick auf eine Version startet sie (oder lädt sie, falls noch nicht da). Jede läuft als eigene Instanz, ein grüner Punkt zeigt, was gerade läuft. |
+| 🧹 **Aufräumen** | Alte Test- und/oder Beta-Versionen mit einem Klick entfernen – die neueste je Kanal, Veröffentlichtes, Laufendes und Releases bleiben. |
 | 🔎 **Findet Vorhandenes** | Bereits installierte Versionen erscheinen automatisch in der Liste. |
-| 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, zeigt die App einen Hinweis. Auf dem Mac genügt ein Klick auf **Installieren**: laden, Signatur und Notarisierung prüfen, austauschen, neu starten. |
+| 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, genügt ein Klick auf **Installieren**: laden, prüfen (Mac: Signatur + Notarisierung, Windows: SHA-256), austauschen, neu starten. |
 
 <p align="center">
   <img src="docs/mac-update.png" width="380" alt="Hinweis auf eine neue LoxVersions-Version">
@@ -75,7 +76,7 @@ flowchart LR
 | | macOS | Windows |
 |---|---|---|
 | **Download** | [`LoxVersions.dmg`](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions.dmg) | [`LoxVersions-win-x64.exe`](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe)<br/>([`-win-arm64.exe`](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe) für ARM-Geräte) |
-| **Einrichten** | DMG öffnen, App nach „Programme“ ziehen | exe starten – keine Installation, .NET ist enthalten |
+| **Einrichten** | DMG öffnen, App nach „Programme“ ziehen | exe starten, im Popup **Installieren** klicken – kopiert sich nach `%LOCALAPPDATA%\Programs\LoxVersions` mit Startmenü-Eintrag. Kein Admin nötig, .NET ist enthalten |
 | **Voraussetzung** | macOS 14+, Apple Silicon | Windows 10 / 11 |
 | **Erster Start** | Startet direkt – signiert und von Apple notarisiert | Bei SmartScreen: *Weitere Informationen → Trotzdem ausführen* |
 

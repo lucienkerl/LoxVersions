@@ -121,6 +121,13 @@ struct MenuContent: View {
             HStack {
                 Button("DMG importieren …") { store.importDMG() }
                 Button("Ordner") { store.openFolder() }
+                Menu("Aufräumen") {
+                    Button("Alte Test-Versionen …") { store.cleanup(levels: [.test]) }
+                    Button("Alte Beta-Versionen …") { store.cleanup(levels: [.beta]) }
+                    Button("Alte Test- und Beta-Versionen …") { store.cleanup(levels: [.test, .beta]) }
+                }
+                .fixedSize()
+                .help("Ältere Test-/Beta-Versionen entfernen – die neueste je Kanal bleibt")
                 Spacer()
                 Button("Beenden") { NSApp.terminate(nil) }
             }
@@ -144,6 +151,15 @@ struct MenuContent: View {
 struct VersionRow: View {
     @EnvironmentObject var store: Store
     let version: ConfigVersion
+    @State private var hovering = false
+
+    /// Klick auf die Zeile: installiert → starten bzw. nach vorn holen, sonst laden.
+    private var rowAction: (() -> Void)? {
+        if store.downloads[version.version] != nil || store.installing.contains(version.version) { return nil }
+        if version.isInstalled { return { store.launch(version) } }
+        if version.downloadURL != nil { return { store.download(version.version) } }
+        return nil
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -168,7 +184,10 @@ struct VersionRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .background(hovering && rowAction != nil ? Color.primary.opacity(0.06) : .clear)
         .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture { rowAction?() }
     }
 
     @ViewBuilder private var actions: some View {

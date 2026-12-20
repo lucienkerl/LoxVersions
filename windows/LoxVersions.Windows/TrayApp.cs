@@ -44,6 +44,7 @@ sealed class TrayApp : ApplicationContext
         store.Notify += (title, body) => tray.ShowBalloonTip(6000, title, body, ToolTipIcon.Info);
         store.Changed += () => tray.Icon = store.HasActiveDownloads ? busyIcon : idleIcon;
         popup.QuitRequested += ExitThread;
+        store.ExitRequested += () => popup.BeginInvoke(new Action(ExitThread));
 
         checkTimer = new System.Windows.Forms.Timer { Interval = (int)Store.CheckInterval.TotalMilliseconds };
         checkTimer.Tick += async (_, _) => await store.CheckAsync();

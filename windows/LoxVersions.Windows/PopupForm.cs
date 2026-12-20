@@ -15,6 +15,9 @@ sealed class PopupForm : Form
     readonly Label[] chipVersions = new Label[3];
     readonly Panel updatePanel;
     readonly Label updateLabel;
+    readonly Button updateInstall;
+    readonly LinkLabel updateNotes;
+    readonly Panel installPanel;
     readonly Panel errorPanel;
     readonly Label errorLabel;
     readonly FlowLayoutPanel list;
@@ -89,13 +92,30 @@ sealed class PopupForm : Form
         // ---- Hinweis auf neue LoxVersions-Version ----
         updatePanel = new Panel { Width = ContentWidth, Height = S(40), BackColor = Color.FromArgb(232, 240, 254), Margin = Padding.Empty, Visible = false };
         updateLabel = new Label { Location = new Point(S(12), S(12)), AutoSize = true, Font = new Font("Segoe UI Semibold", 9f), ForeColor = Color.FromArgb(25, 80, 170) };
-        var updateDownload = new Button { Text = "Laden", AutoSize = true, MinimumSize = new Size(S(64), S(26)) };
-        updateDownload.Location = new Point(ContentWidth - S(76), S(7));
-        updateDownload.Click += (_, _) => store.OpenAppUpdate(releasePage: false);
-        var updateNotes = new LinkLabel { Text = "Was ist neu", AutoSize = true, Location = new Point(ContentWidth - S(160), S(12)) };
+        updateInstall = new Button { Text = "Installieren", AutoSize = true, MinimumSize = new Size(S(84), S(26)) };
+        updateInstall.Location = new Point(ContentWidth - S(96), S(7));
+        updateInstall.Click += async (_, _) => await store.InstallAppUpdateAsync();
+        updateNotes = new LinkLabel { Text = "Was ist neu", AutoSize = true, Location = new Point(ContentWidth - S(180), S(12)) };
         updateNotes.LinkClicked += (_, _) => store.OpenAppUpdate(releasePage: true);
-        updatePanel.Controls.AddRange([updateDownload, updateNotes, updateLabel]);
+        updatePanel.Controls.AddRange([updateInstall, updateNotes, updateLabel]);
         root.Controls.Add(updatePanel);
+
+        // ---- Angebot: fest installieren (Startmenü, Autostart, Updates) ----
+        installPanel = new Panel { Width = ContentWidth, Height = S(56), BackColor = Color.FromArgb(234, 248, 234), Margin = Padding.Empty, Visible = false };
+        var installText = new Label
+        {
+            Text = "LoxVersions fest installieren?\nMit Startmenü-Eintrag und Updates per Klick.",
+            Location = new Point(S(12), S(8)), AutoSize = true, ForeColor = Color.FromArgb(30, 90, 30),
+        };
+        var installButton = new Button { Text = "Installieren", AutoSize = true, MinimumSize = new Size(S(84), S(26)) };
+        installButton.Location = new Point(ContentWidth - S(96), S(8));
+        installButton.Click += (_, _) => store.InstallSelf();
+        var installLater = new LinkLabel { Text = "Nicht mehr fragen", AutoSize = true, Font = new Font("Segoe UI", 8f) };
+        installLater.Location = new Point(ContentWidth - S(110), S(38));
+        installLater.LinkClicked += (_, _) => store.DismissInstallHint();
+        tips.SetToolTip(installButton, $"Kopiert die App nach {SelfUpdater.InstallDir}");
+        installPanel.Controls.AddRange([installButton, installLater, installText]);
+        root.Controls.Add(installPanel);
 
         // ---- Fehlerleiste ----
         errorPanel = new Panel { Width = ContentWidth, Height = S(40), BackColor = Color.FromArgb(255, 248, 225), Margin = Padding.Empty, Visible = false };
@@ -137,7 +157,8 @@ sealed class PopupForm : Form
         launchAtLogin.CheckedChanged += (_, _) => { if (!updating) store.LaunchAtLogin = launchAtLogin.Checked; };
         footer.Controls.AddRange([autoDownload, deleteZip, launchAtLogin]);
 
-        var buttons = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, Width = ContentWidth - S(20), Margin = new Padding(0, S(6), 0, 0) };
+        var buttons = new TableLayoutPanel { ColumnCount = 5, AutoSize = true, Width = ContentWidth - S(20), Margin = new Padding(0, S(6), 0, 0) };
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -146,11 +167,19 @@ sealed class PopupForm : Form
         import.Click += async (_, _) => await ImportAsync();
         var folder = new Button { Text = "Ordner", AutoSize = true };
         folder.Click += (_, _) => store.OpenFolder();
+        var cleanup = new Button { Text = "Aufräumen ▾", AutoSize = true };
+        var cleanupMenu = new ContextMenuStrip();
+        cleanupMenu.Items.Add("Alte Test-Versionen …", null, async (_, _) => await CleanupAsync([Level.Test]));
+        cleanupMenu.Items.Add("Alte Beta-Versionen …", null, async (_, _) => await CleanupAsync([Level.Beta]));
+        cleanupMenu.Items.Add("Alte Test- und Beta-Versionen …", null, async (_, _) => await CleanupAsync([Level.Test, Level.Beta]));
+        cleanup.Click += (_, _) => cleanupMenu.Show(cleanup, new Point(0, cleanup.Height));
+        tips.SetToolTip(cleanup, "Ältere Test-/Beta-Versionen entfernen – die neueste je Kanal bleibt");
         var quit = new Button { Text = "Beenden", AutoSize = true };
         quit.Click += (_, _) => QuitRequested?.Invoke();
         buttons.Controls.Add(import, 0, 0);
         buttons.Controls.Add(folder, 1, 0);
-        buttons.Controls.Add(quit, 3, 0);
+        buttons.Controls.Add(cleanup, 2, 0);
+        buttons.Controls.Add(quit, 4, 0);
         var appVersion = new LinkLabel
         {
             Text = "v" + AppUpdater.CurrentVersion, AutoSize = true, Anchor = AnchorStyles.Right,
@@ -159,7 +188,7 @@ sealed class PopupForm : Form
         };
         appVersion.LinkClicked += (_, _) => Process.Start(new ProcessStartInfo("https://github.com/lucienkerl/LoxVersions") { UseShellExecute = true });
         tips.SetToolTip(appVersion, $"LoxVersions {AppUpdater.CurrentVersion} – öffnet die Projektseite");
-        buttons.Controls.Add(appVersion, 2, 0);
+        buttons.Controls.Add(appVersion, 3, 0);
         footer.Controls.Add(buttons);
         root.Controls.Add(footer);
 
@@ -243,7 +272,16 @@ sealed class PopupForm : Form
         refreshButton.Text = store.IsChecking ? "…" : "↻";
 
         updatePanel.Visible = store.AppUpdate != null;
-        updateLabel.Text = store.AppUpdate is { } update ? $"LoxVersions {update.Version} ist verfügbar" : "";
+        updateLabel.Text = store.AppUpdate is not { } update ? ""
+            : store.AppUpdateProgress switch
+            {
+                null => $"LoxVersions {update.Version} ist verfügbar",
+                > 1 => $"LoxVersions {update.Version} wird gestartet …",
+                var p => $"LoxVersions {update.Version} wird geladen … {p:P0}",
+            };
+        updateInstall.Enabled = store.AppUpdateProgress == null;
+        updateNotes.Visible = store.AppUpdateProgress == null;
+        installPanel.Visible = store.ShowInstallHint;
         tips.SetToolTip(updateLabel, $"Installiert: {AppUpdater.CurrentVersion}");
         errorPanel.Visible = store.LastError != null;
         errorLabel.Text = store.LastError ?? "";
@@ -321,6 +359,25 @@ sealed class PopupForm : Form
         if (WithDialog(() => dialog.ShowDialog(this)) == DialogResult.OK) store.Launch(v, dialog.FileName);
     }
 
+    async Task CleanupAsync(Level[] levels)
+    {
+        var names = string.Join(" und ", levels.Select(l => l.ToString()));
+        var items = store.CleanupCandidates(levels);
+        if (items.Count == 0)
+        {
+            WithDialog(() => MessageBox.Show(this,
+                $"Es gibt keine älteren {names}-Versionen, die LoxVersions entfernen kann.\n\nDie jeweils neueste, veröffentlichte und laufende Versionen bleiben immer erhalten.",
+                "Nichts aufzuräumen", MessageBoxButtons.OK, MessageBoxIcon.Information));
+            return;
+        }
+        var size = items.Sum(Store.DiskSize) / 1024.0 / 1024.0;
+        var list = string.Join("\n", items.Select(v => $"• {v.Version} ({v.HighestLevel})"));
+        var answer = WithDialog(() => MessageBox.Show(this,
+            $"{items.Count} alte {names}-Version(en) deinstallieren?\n\n{list}\n\nFrei werden etwa {(size >= 1024 ? $"{size / 1024:0.0} GB" : $"{size:0} MB")}. Windows fragt einmal nach Administratorrechten.",
+            "Aufräumen", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2));
+        if (answer == DialogResult.Yes) await store.CleanupAsync(items);
+    }
+
     internal async Task ConfirmUninstallAsync(ConfigVersion v)
     {
         var answer = WithDialog(() => MessageBox.Show(this,
@@ -387,6 +444,14 @@ sealed class VersionRow : UserControl
         foreach (var c in actionControls) c.Visible = false;
         Controls.AddRange(actionControls);
         Controls.AddRange([version, badge, promoted, running, subtitle]);
+
+        // Klick auf die Zeile = Hauptaktion (Starten / Zeigen / Laden), mit Hover-Hervorhebung
+        foreach (var c in new Control[] { this, version, promoted, running, subtitle })
+        {
+            c.Click += (_, _) => { if (primary.Visible && primary.Enabled) OnPrimary(); };
+            c.MouseEnter += (_, _) => BackColor = Color.FromArgb(243, 243, 243);
+            c.MouseLeave += (_, _) => { if (!ClientRectangle.Contains(PointToClient(MousePosition))) BackColor = SystemColors.Window; };
+        }
 
         menu.Items.Add("Projekt öffnen …", null, (_, _) => { if (current != null) popup.OpenProject(current); });
         menu.Items.Add("Im Explorer zeigen", null, (_, _) => { if (current != null) store.Reveal(current); });

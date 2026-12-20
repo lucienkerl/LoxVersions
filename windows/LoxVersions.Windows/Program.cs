@@ -6,8 +6,16 @@ static class Program
     const string ShowEventName = @"Local\LoxVersions.Show";
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        // Nach Update/Installation: warten, bis die vorige Instanz beendet ist (sie hält noch den Mutex).
+        var after = Array.IndexOf(args, "--after");
+        if (after >= 0 && after + 1 < args.Length && int.TryParse(args[after + 1], out var pid))
+        {
+            try { using var previous = System.Diagnostics.Process.GetProcessById(pid); previous.WaitForExit(15000); }
+            catch (ArgumentException) { /* schon beendet */ }
+        }
+
         // Zweiter Start: laufende Instanz öffnet ihr Popup, dann beenden.
         using var mutex = new Mutex(true, MutexName, out var isFirst);
         if (!isFirst)
@@ -21,6 +29,8 @@ static class Program
             return;
         }
 
+        SelfUpdater.CleanupAfterUpdate();
+        SelfUpdater.EnsureShortcut();
         ApplicationConfiguration.Initialize();
         using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         using var app = new TrayApp(showEvent);

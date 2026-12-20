@@ -138,4 +138,43 @@ public static class Installer
         for (var i = 0; i < 240 && File.Exists(exe); i++) await Task.Delay(500, ct);
         if (File.Exists(exe)) throw new AppException("Deinstallation nicht abgeschlossen");
     }
+
+    /// <summary>Mehrere Versionen nacheinander deinstallieren – mit nur einer UAC-Abfrage.
+    /// Ein Skript ruft je Ordner den Inno-Uninstaller auf und wartet, bis dessen exe weg ist.</summary>
+    public static async Task UninstallManyAsync(IReadOnlyList<string> dirs, CancellationToken ct = default)
+    {
+        if (dirs.Count == 0) return;
+        var script = Path.Combine(Path.GetTempPath(), $"LoxVersions-cleanup-{Guid.NewGuid():N}.cmd");
+        var lines = new List<string> { "@echo off" };
+        for (var i = 0; i < dirs.Count; i++)
+        {
+            var uninstaller = Path.Combine(dirs[i], "unins000.exe");
+            if (!File.Exists(uninstaller)) throw new AppException($"Deinstallationsprogramm fehlt in {dirs[i]}");
+            var exe = Path.Combine(dirs[i], ExeName);
+            lines.Add($"start \"\" /wait \"{uninstaller}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART");
+            lines.Add("set n=0");
+            lines.Add($":wait{i}");
+            lines.Add($"if exist \"{exe}\" if %n% lss 240 (ping -n 2 127.0.0.1 >nul & set /a n+=1 & goto wait{i})");
+        }
+        await File.WriteAllLinesAsync(script, lines, System.Text.Encoding.Default, ct);
+        try
+        {
+            var info = new ProcessStartInfo("cmd.exe", $"/c \"{script}\"")
+            {
+                UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden,
+            };
+            using var process = Process.Start(info);
+            if (process != null) await process.WaitForExitAsync(ct);
+        }
+        catch (Win32Exception e) when (e.NativeErrorCode == 1223)
+        {
+            throw new AppException("Aufräumen abgebrochen (keine Administratorrechte erteilt)");
+        }
+        finally
+        {
+            try { File.Delete(script); } catch { }
+        }
+        var left = dirs.Where(d => File.Exists(Path.Combine(d, ExeName))).ToList();
+        if (left.Count > 0) throw new AppException($"Nicht vollständig entfernt: {string.Join(", ", left.Select(Path.GetFileName))}");
+    }
 }
