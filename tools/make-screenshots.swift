@@ -120,10 +120,9 @@ func mac(dark: Bool) -> NSBitmapImageRep {
 
 func windows() -> NSBitmapImageRep {
     let W = 640, H = 800, bar: CGFloat = 48
-    // Die Aufnahme hat rundum ~11 px Hintergrund; nur das Fenster selbst verwenden.
+    // docs/windows-popup.png ist genau das Fenster (Ausschnitt nach UI-Automation-Rahmen)
     var rect = CGRect.zero
     let cg = load("docs/windows-popup.png").cgImage(forProposedRect: &rect, context: nil, hints: nil)!
-        .cropping(to: CGRect(x: 11, y: 12, width: 420, height: 657))!
     let pw = cg.width, ph = cg.height
     let popup = NSImage(cgImage: cg, size: NSSize(width: pw, height: ph))
     return canvas(W, H) {

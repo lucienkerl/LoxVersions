@@ -87,6 +87,7 @@ struct MenuContent: View {
 
     private var checkedText: String {
         guard let date = store.lastCheck else { return "Noch nicht geprüft" }
+        if Date().timeIntervalSince(date) < 60 { return "Geprüft gerade eben" }
         let f = RelativeDateTimeFormatter()
         f.locale = Locale(identifier: "de_DE")
         return "Geprüft " + f.localizedString(for: date, relativeTo: Date())
@@ -129,15 +130,15 @@ struct MenuContent: View {
                 .fixedSize()
                 .help("Ältere Test-/Beta-Versionen entfernen – die neueste je Kanal bleibt")
                 Spacer()
-                Button("Beenden") { NSApp.terminate(nil) }
             }
             .padding(.top, 4)
             HStack {
-                Spacer()
                 Link("LoxVersions \(AppUpdater.currentVersion)",
                      destination: URL(string: "https://github.com/lucienkerl/LoxVersions")!)
                     .font(.caption2).foregroundStyle(.tertiary)
                     .help("Installierte Version – öffnet die Projektseite")
+                Spacer()
+                Button("Beenden") { NSApp.terminate(nil) }
             }
         }
         .toggleStyle(.checkbox)
