@@ -1,11 +1,14 @@
-// Baut die README-Bilder mit nachgestellter Menüleiste (macOS) und Taskleiste (Windows)
-// um die echten Popup-Aufnahmen herum.
+// Baut die Bilder mit nachgestellter Menüleiste (macOS) und Taskleiste (Windows)
+// um die gerenderten Popups herum.
 //
 //   swift tools/make-screenshots.swift
 //
-// Eingaben:  docs/mac-menu.png, docs/mac-menu-dark.png (2x), docs/windows-popup.png,
+// Eingaben:  docs/screens/mac-overview.png, docs/screens/mac-overview-dark.png (2x),
+//            docs/screens/windows-overview.png (beide aus --render-screenshots),
 //            Resources/MenuBarIcon@2x.png, windows/LoxVersions.Windows/Assets/TrayIdle.ico
-// Ausgaben:  docs/mac-desktop.png, docs/mac-desktop-dark.png, docs/windows-desktop.png
+// Ausgaben:  docs/screens/mac-desktop.png, docs/screens/mac-desktop-dark.png, docs/screens/windows-desktop.png
+//
+// Läuft automatisch in .github/workflows/screenshots.yml.
 import AppKit
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -64,9 +67,10 @@ func shadowed(_ radius: CGFloat, _ offset: CGFloat, _ alpha: CGFloat, _ draw: ()
 // MARK: - macOS (alles in 2x-Pixeln)
 
 func mac(dark: Bool) -> NSBitmapImageRep {
-    let W = 1280, H = 800, bar: CGFloat = 48
-    let popup = load(dark ? "docs/mac-menu-dark.png" : "docs/mac-menu.png")
+    let popup = load(dark ? "docs/screens/mac-overview-dark.png" : "docs/screens/mac-overview.png")
     let pw = popup.representations[0].pixelsWide, ph = popup.representations[0].pixelsHigh
+    let bar: CGFloat = 48
+    let W = 1280, H = Int(bar) + 12 + ph + 56
     return canvas(W, H) {
         let full = NSRect(x: 0, y: 0, width: W, height: H)
         gradient(dark ? [NSColor(calibratedRed: 0.10, green: 0.12, blue: 0.22, alpha: 1),
@@ -119,11 +123,12 @@ func mac(dark: Bool) -> NSBitmapImageRep {
 // MARK: - Windows (1x-Pixel wie die Aufnahme)
 
 func windows() -> NSBitmapImageRep {
-    let W = 640, H = 800, bar: CGFloat = 48
-    // docs/windows-popup.png ist genau das Fenster (Ausschnitt nach UI-Automation-Rahmen)
+    // docs/screens/windows-overview.png ist genau das Fenster
     var rect = CGRect.zero
-    let cg = load("docs/windows-popup.png").cgImage(forProposedRect: &rect, context: nil, hints: nil)!
+    let cg = load("docs/screens/windows-overview.png").cgImage(forProposedRect: &rect, context: nil, hints: nil)!
     let pw = cg.width, ph = cg.height
+    let bar: CGFloat = 48
+    let W = 640, H = Int(bar) + 12 + ph + 40
     let popup = NSImage(cgImage: cg, size: NSSize(width: pw, height: ph))
     return canvas(W, H) {
         let full = NSRect(x: 0, y: 0, width: W, height: H)
@@ -177,6 +182,6 @@ func windows() -> NSBitmapImageRep {
 }
 
 print("Screenshots:")
-save(mac(dark: false), "docs/mac-desktop.png")
-save(mac(dark: true), "docs/mac-desktop-dark.png")
-save(windows(), "docs/windows-desktop.png")
+save(mac(dark: false), "docs/screens/mac-desktop.png")
+save(mac(dark: true), "docs/screens/mac-desktop-dark.png")
+save(windows(), "docs/screens/windows-desktop.png")

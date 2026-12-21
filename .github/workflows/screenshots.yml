@@ -1,0 +1,88 @@
+name: Screenshots
+
+# Erzeugt alle Bilder in docs/screens neu, sobald sich die App ändert, und committet sie.
+# README und Projektseite (GitHub Pages aus docs/) zeigen damit immer den aktuellen Stand.
+#
+#   - Windows: LoxVersions.exe --render-screenshots  → windows-*.png
+#   - macOS:   LoxVersions --render-screenshots      → mac-*.png
+#              swift tools/make-screenshots.swift     → *-desktop.png mit Menü- bzw. Taskleiste
+#
+# Beide Apps zeigen dabei nur Beispieldaten (Demo.swift / Demo.cs), nie echte Installationen.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Resources/**'
+      - 'windows/LoxVersions.Windows/**'
+      - 'tools/make-screenshots.swift'
+      - 'build.sh'
+      - '.github/workflows/screenshots.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Bauen und rendern
+        shell: pwsh
+        run: |
+          dotnet publish windows/LoxVersions.Windows -c Release -r win-x64 -o out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dir = Join-Path $PWD 'shots'
+          $p = Start-Process -FilePath out/LoxVersions.exe -ArgumentList '--render-screenshots', "`"$dir`"" -Wait -PassThru
+          Get-ChildItem $dir
+          if ($p.ExitCode -ne 0 -or (Get-ChildItem $dir -Filter 'windows-*.png').Count -lt 4) {
+            Write-Error 'Windows-Screenshots fehlen'
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-screens
+          path: shots/*.png
+          if-no-files-found: error
+
+  macos:
+    needs: windows
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen und rendern
+        run: |
+          ./build.sh
+          mkdir -p docs/screens
+          build/LoxVersions.app/Contents/MacOS/LoxVersions --render-screenshots "$PWD/docs/screens"
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-screens
+          path: docs/screens
+      - name: Menü- und Taskleiste ergänzen
+        run: swift tools/make-screenshots.swift
+      - name: Committen
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screens
+          if git diff --cached --quiet; then
+            echo 'Screenshots unverändert'
+            exit 0
+          fi
+          git commit -m 'Screenshots aktualisiert'
+          git pull --rebase origin main
+          git push origin HEAD:main

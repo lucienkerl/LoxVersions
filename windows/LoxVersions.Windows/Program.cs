@@ -8,6 +8,15 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // Screenshot-Modus für README und Projektseite (siehe Demo.cs)
+        var render = Array.IndexOf(args, "--render-screenshots");
+        if (render >= 0 && render + 1 < args.Length)
+        {
+            ApplicationConfiguration.Initialize();
+            ScreenshotRenderer.Run(args[render + 1]);
+            return;
+        }
+
         // Nach Update/Installation: warten, bis die vorige Instanz beendet ist (sie hält noch den Mutex).
         var after = Array.IndexOf(args, "--after");
         if (after >= 0 && after + 1 < args.Length && int.TryParse(args[after + 1], out var pid))

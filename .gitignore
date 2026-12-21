@@ -5,3 +5,5 @@ build/
 .swiftpm/
 bin/
 obj/
+.impeccable/mocks/
+.impeccable/review/

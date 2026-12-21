@@ -35,6 +35,23 @@ final class Store: ObservableObject {
     private var observations: [String: NSKeyValueObservation] = [:]
     private var timer: Timer?
     static let checkInterval: TimeInterval = 30 * 60
+    /// Screenshot-Modus: Beispieldaten, keine Festplatte, kein Netz (siehe Demo.swift).
+    private var isDemo = false
+
+    init(demo scene: DemoScene) {
+        isDemo = true
+        baseDir = FileManager.default.temporaryDirectory.appendingPathComponent("LoxVersionsDemo", isDirectory: true)
+        versionsDir = baseDir.appendingPathComponent("versions", isDirectory: true)
+        downloadsDir = baseDir.appendingPathComponent("downloads", isDirectory: true)
+        registryURL = baseDir.appendingPathComponent("registry.json")
+        autoDownload = false
+        deleteDMGAfterInstall = true
+        versions = DemoData.versions(scene)
+        lastCheck = Date().addingTimeInterval(-4 * 60)
+        downloads = DemoData.downloads(scene)
+        runningPaths = DemoData.running(scene)
+        appUpdate = DemoData.appUpdate(scene)
+    }
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -458,6 +475,7 @@ final class Store: ObservableObject {
 
     /// Gleicht die Registry mit der Festplatte ab und übernimmt Installationen aus /Applications.
     func rescanLocal() {
+        guard !isDemo else { return }
         let fm = FileManager.default
         for i in versions.indices {
             if versions[i].isExternal || (versions[i].installedPath.map { !fm.fileExists(atPath: $0) } ?? false) {
@@ -506,6 +524,7 @@ final class Store: ObservableObject {
     }
 
     private func updateRunning() {
+        guard !isDemo else { return }
         runningPaths = Set(NSWorkspace.shared.runningApplications
             .filter { $0.bundleIdentifier == Installer.bundleID }
             .compactMap { $0.bundleURL?.path })
@@ -544,6 +563,7 @@ final class Store: ObservableObject {
     }
 
     private func save() {
+        guard !isDemo else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

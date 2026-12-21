@@ -14,7 +14,7 @@ Für macOS (Menüleiste) und Windows (Infobereich).
 [![Download für Windows x64](https://img.shields.io/badge/Download-Windows_x64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe)
 [![Download für Windows ARM64](https://img.shields.io/badge/Download-Windows_ARM64-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe)
 
-<sub>Immer die neueste Version · [alle Releases](../../releases) · macOS 14+ · Windows 10/11</sub>
+<sub>Immer die neueste Version · [alle Releases](../../releases) · macOS 14+ · Windows 10/11 · **[Projektseite](https://lucienkerl.github.io/LoxVersions/)**</sub>
 
 <br>
 
@@ -31,13 +31,13 @@ Für macOS (Menüleiste) und Windows (Infobereich).
   <tr>
     <td valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/mac-desktop-dark.png">
-        <img src="docs/mac-desktop.png" width="520" alt="LoxVersions in der Mac-Menüleiste">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screens/mac-desktop-dark.png">
+        <img src="docs/screens/mac-desktop.png" width="520" alt="LoxVersions in der Mac-Menüleiste">
       </picture>
       <br><sub>Lebt in der Menüleiste</sub>
     </td>
     <td valign="top">
-      <img src="docs/windows-desktop.png" width="260" alt="LoxVersions im Windows-Infobereich">
+      <img src="docs/screens/windows-desktop.png" width="260" alt="LoxVersions im Windows-Infobereich">
       <br><sub>Lebt im Infobereich der Taskleiste</sub>
     </td>
   </tr>
@@ -58,7 +58,7 @@ Für macOS (Menüleiste) und Windows (Infobereich).
 | 🔔 **Selbst-Update** | Erscheint eine neue LoxVersions-Version auf GitHub, genügt ein Klick auf **Installieren**: laden, prüfen (Mac: Signatur + Notarisierung, Windows: SHA-256), austauschen, neu starten. |
 
 <p align="center">
-  <img src="docs/mac-update.png" width="380" alt="Hinweis auf eine neue LoxVersions-Version">
+  <img src="docs/screens/mac-update-banner.png" width="380" alt="Hinweis auf eine neue LoxVersions-Version">
 </p>
 
 ## So funktioniert's

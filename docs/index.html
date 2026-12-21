@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoxVersions – Loxone Config Release, Beta und Test nebeneinander</title>
+<meta name="description" content="Kostenlose Mac- und Windows-App: Release, Beta und Test von Loxone Config parallel installieren und mit einem Klick starten.">
+<meta property="og:title" content="LoxVersions">
+<meta property="og:description" content="Release, Beta und Test von Loxone Config parallel installiert, mit einem Klick gestartet. Für macOS und Windows.">
+<meta property="og:image" content="https://lucienkerl.github.io/LoxVersions/screens/mac-desktop.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.png">
+<style>
+  @font-face {
+    font-family: Archivo;
+    src: url(fonts/archivo-latin.woff2) format("woff2");
+    font-weight: 400 800;
+    font-stretch: 62% 125%;
+    font-display: swap;
+  }
+  :root {
+    --cab: #d7d8d2;        /* RAL 7035 Lichtgrau */
+    --cab-dark: #bfc1ba;
+    --plate: #c9cbc4;      /* Montageplatte */
+    --module: #f4f4f0;
+    --ink: #1b1d1b;
+    --ink-2: #4a4e49;
+    --green: #8fff78;
+    --pad: clamp(20px, 4vw, 56px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--cab); scrollbar-color: #9ea29a var(--cab); }
+  body { font: 400 17px/1.5 Archivo, system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; max-width: 1440px; margin: 0 auto; }
+  ::selection { background: var(--green); color: var(--ink); }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+  img { display: block; max-width: 100%; height: auto; }
+
+  /* Sprache: Deutsch steht im HTML, Englisch wird umgeschaltet */
+  body [lang="en"] { display: none; }
+  html[lang="en"] body [lang="de"] { display: none; }
+  html[lang="en"] body [lang="en"] { display: revert; }
+
+  nav { display: flex; align-items: center; gap: 28px; padding: 22px var(--pad); font-weight: 600; font-size: 15px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 22px; letter-spacing: -.02em; margin-right: auto; text-decoration: none; }
+  .brand img { width: 34px; height: 34px; }
+  nav > a:not(.brand) { text-decoration: none; }
+  nav > a:not(.brand):hover { text-decoration: underline; text-underline-offset: 4px; }
+  .lang { display: flex; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
+  .lang button { font: inherit; border: 0; background: none; color: var(--ink); padding: 4px 10px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--ink); color: var(--cab); }
+
+  .intro { display: grid; grid-template-columns: 1fr minmax(0, 500px); gap: 60px; padding: 34px var(--pad) 0; align-items: end; }
+  h1 { font-weight: 800; font-size: clamp(40px, 5vw, 72px); line-height: .96; letter-spacing: -.035em; text-wrap: balance; }
+  .side p { font-size: 20px; line-height: 1.45; color: var(--ink-2); }
+  .dl { display: flex; gap: 12px; margin-top: 22px; }
+  .dl a { flex: 1; display: block; padding: 14px 18px; border-radius: 8px; text-decoration: none; background: var(--module);
+          box-shadow: 0 2px 0 var(--cab-dark), 0 10px 20px -12px rgba(0,0,0,.35); transition: transform .12s ease-out; }
+  .dl a:hover { transform: translateY(-1px); }
+  .dl a.primary { background: var(--ink); color: #fff; }
+  .dl strong { display: block; font-weight: 700; font-size: 19px; }
+  .dl small { font-size: 13px; font-weight: 500; opacity: .75; }
+  .side .fine { margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+  .side .fine a { text-underline-offset: 3px; }
+
+  /* Montageplatte mit den beiden Abbildungen */
+  .plate { margin: 48px var(--pad) 0; background: var(--plate); border-radius: 10px; padding: 44px 40px 34px;
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.08);
+           display: grid; grid-template-columns: 1.75fr 1fr minmax(240px, 1fr); gap: 40px; align-items: start; position: relative; }
+  .plate::before, .plate::after { content: ""; position: absolute; top: 14px; width: 10px; height: 10px; border-radius: 50%;
+           background: radial-gradient(#8e938f 35%, #b3b6b0 38%); }
+  .plate::before { left: 14px; } .plate::after { right: 14px; }
+  figure { position: relative; }
+  .shot { position: relative; }
+  .shot img { border-radius: 10px; box-shadow: 0 26px 50px -26px rgba(0,0,0,.5); }
+  figcaption { margin-top: 14px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+  figcaption b { color: var(--ink); }
+  .mk, .legend i { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font: 700 13px/26px Archivo, sans-serif; text-align: center; font-style: normal; }
+  .mk { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--plate); }
+
+  .legend { align-self: center; }
+  .legend h2 { font-weight: 700; font-stretch: 80%; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 14px; }
+  .legend ol { list-style: none; display: grid; gap: 16px; }
+  .legend li { display: grid; grid-template-columns: 26px 1fr; gap: 14px; }
+  .legend strong { display: block; font-weight: 700; font-size: 17px; line-height: 1.25; }
+  .legend span span { font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+  .chip { display: inline-block; font-style: normal; font-weight: 600; font-size: 12.5px; padding: 0 7px; border-radius: 4px; }
+  .chip.r { background: #dff7d8; color: #1f5c14; } .chip.b { background: #dde9ff; color: #1648a8; } .chip.t { background: #ffe8d2; color: #8a4300; }
+
+  section.block { padding: 90px var(--pad) 0; }
+  section.block > h2 { font-weight: 800; font-size: clamp(30px, 3.2vw, 40px); line-height: 1.05; letter-spacing: -.025em; }
+  section.block > p { margin-top: 12px; font-size: 18px; color: var(--ink-2); max-width: 42em; }
+
+  /* Datenblatt */
+  .spec { margin-top: 28px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 48px; }
+  .spec div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 14px 0; border-top: 1.5px solid var(--cab-dark); }
+  .spec dt { font-weight: 700; font-stretch: 80%; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); padding-top: 2px; }
+  .spec dd { font-size: 16px; }
+
+  /* Zustände */
+  .tabs { margin-top: 24px; display: inline-flex; background: var(--plate); border-radius: 8px; padding: 4px; gap: 4px; }
+  .tabs button { font: 600 15px Archivo, sans-serif; color: var(--ink); border: 0; background: none; padding: 7px 16px; border-radius: 6px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--module); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .grid { margin-top: 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .tile { background: var(--plate); border-radius: 10px; padding: 14px; text-decoration: none; display: block; }
+  .tile .frame { display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--module); box-shadow: 0 14px 26px -18px rgba(0,0,0,.45); }
+  .tile img { width: 100%; height: auto; transition: transform .2s ease-out; }
+  .tile:hover img { transform: scale(1.02); }
+  .tile .num { display: block; margin-top: 12px; font-weight: 700; font-stretch: 80%; font-size: 13px; letter-spacing: .04em; color: var(--ink-2); }
+  .tile strong { display: block; font-weight: 700; font-size: 17px; margin-top: 2px; }
+  .tile > span:last-child { font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+  [data-os="win"] { display: none; }
+  .os-win [data-os="mac"] { display: none; }
+  .os-win [data-os="win"] { display: revert; }
+
+  footer { margin-top: 90px; padding: 26px var(--pad) 34px; border-top: 1.5px solid var(--cab-dark); display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+  footer .r { margin-left: auto; }
+
+  @media (max-width: 1080px) {
+    .intro { grid-template-columns: 1fr; gap: 24px; }
+    .plate { grid-template-columns: 1.6fr 1fr; }
+    .legend { grid-column: 1 / -1; }
+    .legend ol { grid-template-columns: repeat(2, 1fr); }
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 700px) {
+    nav > a:not(.brand) { display: none; }
+    .dl { flex-direction: column; }
+    .plate { grid-template-columns: 1fr; padding: 32px 20px 24px; }
+    .legend ol, .spec { grid-template-columns: 1fr; }
+    .spec div { grid-template-columns: 1fr; gap: 2px; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+  <nav>
+    <a class="brand" href="./"><img src="icon.png" alt="">LoxVersions</a>
+    <a href="#funktionen"><span lang="de">Funktionen</span><span lang="en">Features</span></a>
+    <a href="#zustaende"><span lang="de">Zustände</span><span lang="en">States</span></a>
+    <a href="https://github.com/lucienkerl/LoxVersions">GitHub</a>
+    <span class="lang" role="group" aria-label="Sprache / Language">
+      <button type="button" data-set-lang="de" aria-pressed="true">DE</button>
+      <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+    </span>
+  </nav>
+
+  <main>
+  <section class="intro">
+    <h1><span lang="de">Jede Config‑Version auf ihrem eigenen Platz.</span><span lang="en">Every Config version in its own slot.</span></h1>
+    <div class="side">
+      <p lang="de">Release, Beta und Test von Loxone Config parallel installiert und mit einem Klick gestartet, aus der Mac-Menüleiste oder dem Windows-Infobereich.</p>
+      <p lang="en">Release, Beta and Test of Loxone Config installed side by side and started with one click, from the Mac menu bar or the Windows notification area.</p>
+      <div class="dl">
+        <a class="primary" href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions.dmg">
+          <strong><span lang="de">Download für macOS</span><span lang="en">Download for macOS</span></strong>
+          <small><span lang="de">DMG · notarisiert · macOS 14+, Apple Silicon</span><span lang="en">DMG · notarized · macOS 14+, Apple Silicon</span></small>
+        </a>
+        <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe">
+          <strong><span lang="de">Download für Windows</span><span lang="en">Download for Windows</span></strong>
+          <small><span lang="de">x64 · Windows 10/11 · ohne Admin-Rechte</span><span lang="en">x64 · Windows 10/11 · no admin rights</span></small>
+        </a>
+      </div>
+      <p class="fine" lang="de">Immer die neueste Version. Windows auf ARM: <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe">ARM64-Download</a>. Kostenlos und Open Source, <a href="https://github.com/lucienkerl/LoxVersions">Quellcode auf GitHub</a>.</p>
+      <p class="fine" lang="en">Always the latest version. Windows on ARM: <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe">ARM64 download</a>. Free and open source, <a href="https://github.com/lucienkerl/LoxVersions">source on GitHub</a>.</p>
+    </div>
+  </section>
+
+  <section class="plate" aria-label="Abbildungen">
+    <figure>
+      <div class="shot">
+        <img src="screens/mac-desktop.png" width="1280" height="1514" alt="LoxVersions öffnet sich aus der Mac-Menüleiste und listet Release, Beta und Test">
+        <span class="mk" style="left:54%;top:1.6%">1</span>
+        <span class="mk" style="left:27.4%;top:14.4%">2</span>
+        <span class="mk" style="left:27.4%;top:23.4%">3</span>
+        <span class="mk" style="left:90.6%;top:34.2%">4</span>
+        <span class="mk" style="left:90.6%;top:90%">5</span>
+      </div>
+      <figcaption><b><span lang="de">Abb. 1</span><span lang="en">Fig. 1</span></b> · <span lang="de">macOS, Menüleiste</span><span lang="en">macOS, menu bar</span></figcaption>
+    </figure>
+    <figure>
+      <div class="shot">
+        <img src="screens/windows-desktop.png" width="640" height="778" alt="LoxVersions öffnet sich aus dem Windows-Infobereich">
+        <span class="mk" style="left:59%;top:96.9%">1</span>
+        <span class="mk" style="left:25%;top:14.4%">2</span>
+        <span class="mk" style="left:25%;top:21.6%">3</span>
+        <span class="mk" style="left:25%;top:32.6%">4</span>
+        <span class="mk" style="left:73.4%;top:85.9%">5</span>
+      </div>
+      <figcaption><b><span lang="de">Abb. 2</span><span lang="en">Fig. 2</span></b> · <span lang="de">Windows, Infobereich</span><span lang="en">Windows, notification area</span></figcaption>
+    </figure>
+    <div class="legend">
+      <h2><span lang="de">Legende · Beispieldaten</span><span lang="en">Legend · sample data</span></h2>
+      <ol>
+        <li><i>1</i><span><strong><span lang="de">Lebt in der Menüleiste</span><span lang="en">Lives in the menu bar</span></strong><span lang="de">Auf Windows im Infobereich neben der Uhr. Ein Klick öffnet die Liste.</span><span lang="en">On Windows in the notification area next to the clock. One click opens the list.</span></span></li>
+        <li><i>2</i><span><strong><span lang="de">Was Loxone gerade veröffentlicht</span><span lang="en">What Loxone publishes right now</span></strong><span lang="de"><em class="chip r">Release</em> <em class="chip b">Beta</em> <em class="chip t">Test</em> direkt aus dem Update-Feed, alle 30 Minuten geprüft.</span><span lang="en"><em class="chip r">Release</em> <em class="chip b">Beta</em> <em class="chip t">Test</em> straight from the update feed, checked every 30 minutes.</span></span></li>
+        <li><i>3</i><span><strong><span lang="de">Aktuell je Kanal ganz oben</span><span lang="en">Current per channel on top</span></strong><span lang="de">Die Release für Kunden bleibt oben, egal wie viele Tests darunter liegen.</span><span lang="en">The release for customers stays on top, however many tests pile up below.</span></span></li>
+        <li><i>4</i><span><strong><span lang="de">Ein Klick startet sie</span><span lang="en">One click starts it</span></strong><span lang="de">Mehrere Versionen dürfen gleichzeitig laufen. Fehlt eine, lädt der Klick sie.</span><span lang="en">Several versions may run at once. If one is missing, the click downloads it.</span></span></li>
+        <li><i>5</i><span><strong><span lang="de">Aufräumen</span><span lang="en">Clean up</span></strong><span lang="de">Alte Test- und Beta-Versionen oder unbekannte Ordner in einem Schritt entfernen.</span><span lang="en">Remove old Test and Beta versions or unknown folders in one go.</span></span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" id="funktionen">
+    <h2><span lang="de">Was LoxVersions macht</span><span lang="en">What LoxVersions does</span></h2>
+    <dl class="spec">
+      <div><dt><span lang="de">Kanäle</span><span lang="en">Channels</span></dt><dd><span lang="de">Release, Beta und Test aus Loxones öffentlichem Update-Feed. Neue Versionen lädt die App auf Wunsch selbst.</span><span lang="en">Release, Beta and Test from Loxone's public update feed. New versions can download automatically.</span></dd></div>
+      <div><dt><span lang="de">Aufstieg</span><span lang="en">Promotion</span></dt><dd><span lang="de">Wird aus einer Test eine Beta oder Release, steht dort „↑ aus Test“. Die Herkunft bleibt sichtbar.</span><span lang="en">When a Test becomes Beta or Release, the row shows “↑ aus Test” (from Test). Its origin stays visible.</span></dd></div>
+      <div><dt><span lang="de">Prüfung</span><span lang="en">Checks</span></dt><dd><span lang="de">Größe und CRC32 gegen den Feed, auf dem Mac zusätzlich die Signatur von Loxone.</span><span lang="en">Size and CRC32 against the feed, on the Mac also Loxone's code signature.</span></dd></div>
+      <div><dt><span lang="de">Ablage</span><span lang="en">Storage</span></dt><dd><span lang="de">Jede Version in ihrem eigenen Ordner. Schon installierte Versionen erkennt die App und übernimmt sie.</span><span lang="en">Each version in its own folder. Versions you already installed are detected and adopted.</span></dd></div>
+      <div><dt><span lang="de">Updates</span><span lang="en">Updates</span></dt><dd><span lang="de">Neue LoxVersions-Versionen per Klick, geprüft gegen Signatur bzw. Prüfsumme.</span><span lang="en">New LoxVersions releases install with one click, verified by signature or checksum.</span></dd></div>
+      <div><dt><span lang="de">Systeme</span><span lang="en">Systems</span></dt><dd><span lang="de">macOS 14+ (Apple Silicon) · Windows 10/11 (x64, ARM64). Die App selbst ist auf Deutsch.</span><span lang="en">macOS 14+ (Apple Silicon) · Windows 10/11 (x64, ARM64). The app itself is in German.</span></dd></div>
+    </dl>
+  </section>
+
+  <section class="block" id="zustaende">
+    <h2><span lang="de">Jeder Zustand, den die App kennt.</span><span lang="en">Every state the app knows.</span></h2>
+    <p><span lang="de">Mit Beispieldaten, automatisch aus der aktuellen Version erzeugt.</span><span lang="en">With sample data, generated automatically from the current version.</span></p>
+    <div class="tabs" role="tablist" aria-label="System">
+      <button type="button" role="tab" aria-selected="true" data-os-tab="mac">macOS</button>
+      <button type="button" role="tab" aria-selected="false" data-os-tab="win">Windows</button>
+    </div>
+    <div class="grid" id="states">
+      <a class="tile" href="screens/mac-download.png" data-os="mac"><span class="frame"><img src="screens/mac-download.png" alt="Eine neue Testversion wird geladen" loading="lazy"></span><span class="num">ABB. 3</span><strong><span lang="de">Lädt herunter</span><span lang="en">Downloading</span></strong><span><span lang="de">Neue Testversion mit Fortschritt, danach geprüft und installiert.</span><span lang="en">New test version with progress, then verified and installed.</span></span></a>
+      <a class="tile" href="screens/mac-update.png" data-os="mac"><span class="frame"><img src="screens/mac-update.png" alt="Hinweis auf eine neue LoxVersions-Version" loading="lazy"></span><span class="num">ABB. 4</span><strong><span lang="de">Update verfügbar</span><span lang="en">Update available</span></strong><span><span lang="de">Neue LoxVersions-Version mit einem Klick.</span><span lang="en">New LoxVersions release in one click.</span></span></a>
+      <a class="tile" href="screens/mac-first.png" data-os="mac"><span class="frame"><img src="screens/mac-first.png" alt="Erster Start ohne installierte Versionen" loading="lazy"></span><span class="num">ABB. 5</span><strong><span lang="de">Erster Start</span><span lang="en">First launch</span></strong><span><span lang="de">Alles Veröffentlichte ist einen Klick entfernt.</span><span lang="en">Everything published is one click away.</span></span></a>
+      <a class="tile" href="screens/mac-overview-dark.png" data-os="mac"><span class="frame"><img src="screens/mac-overview-dark.png" alt="Die Liste im dunklen Erscheinungsbild" loading="lazy"></span><span class="num">ABB. 6</span><strong><span lang="de">Dunkel</span><span lang="en">Dark mode</span></strong><span><span lang="de">Folgt dem Erscheinungsbild von macOS.</span><span lang="en">Follows the macOS appearance.</span></span></a>
+
+      <a class="tile" href="screens/windows-download.png" data-os="win"><span class="frame"><img src="screens/windows-download.png" alt="Eine neue Testversion wird geladen" loading="lazy"></span><span class="num">ABB. 3</span><strong><span lang="de">Lädt herunter</span><span lang="en">Downloading</span></strong><span><span lang="de">Installiert still im Hintergrund, eine Abfrage der Benutzerkontensteuerung.</span><span lang="en">Installs silently in the background after one UAC prompt.</span></span></a>
+      <a class="tile" href="screens/windows-update.png" data-os="win"><span class="frame"><img src="screens/windows-update.png" alt="Hinweis auf eine neue LoxVersions-Version" loading="lazy"></span><span class="num">ABB. 4</span><strong><span lang="de">Update verfügbar</span><span lang="en">Update available</span></strong><span><span lang="de">Lädt, prüft die Prüfsumme und startet neu.</span><span lang="en">Downloads, verifies the checksum and restarts.</span></span></a>
+      <a class="tile" href="screens/windows-first.png" data-os="win"><span class="frame"><img src="screens/windows-first.png" alt="Erster Start mit Angebot zur festen Installation" loading="lazy"></span><span class="num">ABB. 5</span><strong><span lang="de">Erster Start</span><span lang="en">First launch</span></strong><span><span lang="de">Bietet an, sich mit Startmenü-Eintrag fest zu installieren.</span><span lang="en">Offers to install itself with a Start menu entry.</span></span></a>
+      <a class="tile" href="screens/windows-overview.png" data-os="win"><span class="frame"><img src="screens/windows-overview.png" alt="Die Liste mit allen Versionen" loading="lazy"></span><span class="num">ABB. 6</span><strong><span lang="de">Alltag</span><span lang="en">Everyday</span></strong><span><span lang="de">Zwei Versionen laufen, die grünen Punkte zeigen welche.</span><span lang="en">Two versions running, the green dots show which.</span></span></a>
+    </div>
+  </section>
+  </main>
+
+  <footer>
+    <span lang="de">Inoffizielles Projekt, nicht von der Loxone Electronics GmbH.</span>
+    <span lang="en">Unofficial project, not affiliated with Loxone Electronics GmbH.</span>
+    <span><span lang="de">MIT-Lizenz</span><span lang="en">MIT license</span></span>
+    <a class="r" href="https://github.com/lucienkerl/LoxVersions">GitHub</a>
+  </footer>
+
+<script>
+  // Sprache: ?lang=en, sonst gespeicherte Wahl, sonst Browsersprache
+  const root = document.documentElement;
+  function setLang(lang) {
+    root.lang = lang;
+    document.querySelectorAll('[data-set-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
+    try { localStorage.setItem('lang', lang); } catch {}
+  }
+  const asked = new URLSearchParams(location.search).get('lang');
+  let saved = null; try { saved = localStorage.getItem('lang'); } catch {}
+  setLang(asked === 'en' || asked === 'de' ? asked : saved || (navigator.language.startsWith('de') ? 'de' : 'en'));
+  document.querySelectorAll('[data-set-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.setLang)));
+
+  // Zustände: macOS oder Windows; Voreinstellung nach System des Besuchers
+  const states = document.getElementById('states');
+  function setOS(os) {
+    states.classList.toggle('os-win', os === 'win');
+    document.querySelectorAll('[data-os-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.osTab === os)));
+  }
+  document.querySelectorAll('[data-os-tab]').forEach(b => b.addEventListener('click', () => setOS(b.dataset.osTab)));
+  if (/Windows/.test(navigator.userAgent)) setOS('win');
+</script>
+</body>
+</html>

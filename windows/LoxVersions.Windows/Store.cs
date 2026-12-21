@@ -64,6 +64,27 @@ public sealed class Store
         UpdateRunning();
     }
 
+    /// <summary>Screenshot-Modus: Beispieldaten, keine Festplatte, kein Netz (siehe Demo.cs).</summary>
+    readonly bool isDemo;
+
+    Store(DemoScene scene)
+    {
+        isDemo = true;
+        BaseDir = Path.Combine(Path.GetTempPath(), "LoxVersionsDemo");
+        DownloadsDir = Path.Combine(BaseDir, "downloads");
+        registryPath = Path.Combine(BaseDir, "registry.json");
+        settingsPath = Path.Combine(BaseDir, "settings.json");
+        http = new HttpClient();
+        settings = new Settings { InstallHintDismissed = scene != DemoScene.First };
+        Versions = DemoData.Versions(scene);
+        LastCheck = DateTimeOffset.Now.AddMinutes(-4);
+        foreach (var (version, progress) in DemoData.Downloads(scene)) Downloads[version] = progress;
+        AppUpdate = DemoData.AppUpdate(scene);
+        runningDirs = new HashSet<string>(DemoData.Running(scene).Select(Normalize), StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static Store Demo(DemoScene scene) => new(scene);
+
     // ---------- Einstellungen ----------
 
     sealed class Settings
@@ -161,6 +182,7 @@ public sealed class Store
     {
         get
         {
+            if (isDemo) return false;
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
             return key?.GetValue("LoxVersions") is string;
         }
@@ -537,6 +559,7 @@ public sealed class Store
     /// <summary>Gleicht die Registry mit der Festplatte ab und übernimmt vorhandene Installationen.</summary>
     public void RescanLocal()
     {
+        if (isDemo) return;
         foreach (var v in Versions)
         {
             var exeMissing = v.InstalledPath != null && !File.Exists(Path.Combine(v.InstalledPath, Installer.ExeName));
@@ -585,6 +608,7 @@ public sealed class Store
 
     public void UpdateRunning()
     {
+        if (isDemo) return;
         var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in Process.GetProcessesByName("LoxoneConfig"))
         {
@@ -642,6 +666,7 @@ public sealed class Store
 
     void Save()
     {
+        if (isDemo) return;
         var tmp = registryPath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(new RegistryFile { Versions = Versions, LastCheck = LastCheck }, Json));
         File.Move(tmp, registryPath, true);
@@ -659,6 +684,7 @@ public sealed class Store
 
     void SaveSettings()
     {
+        if (isDemo) return;
         File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings, Json));
         Changed?.Invoke();
     }

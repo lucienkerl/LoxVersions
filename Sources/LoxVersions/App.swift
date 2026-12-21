@@ -4,6 +4,15 @@ import SwiftUI
 struct LoxVersionsApp: App {
     @StateObject private var store = Store()
 
+    init() {
+        // Screenshot-Modus für README und Projektseite (siehe Demo.swift)
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--render-screenshots"), i + 1 < args.count {
+            MainActor.assumeIsolated { ScreenshotRenderer.run(to: args[i + 1]) }
+            exit(0)
+        }
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuContent()
@@ -299,15 +308,17 @@ struct PublishedChip: View {
     let version: String?
 
     var body: some View {
-        HStack(spacing: 5) {
+        // Kanal oben, Version darunter: drei volle Versionsnummern passen so nebeneinander
+        VStack(alignment: .leading, spacing: 3) {
             LevelBadge(level: level)
             if let version {
-                Text(version).font(.caption.monospaced())
+                Text(version).font(.caption.monospaced()).lineLimit(1)
             } else {
                 Text("keine").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(.leading, 3).padding(.trailing, 8).padding(.vertical, 3)
+        .padding(.horizontal, 6).padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
         .help(version == nil ? "Für den Mac ist auf \(level.title) derzeit keine Version veröffentlicht"
                              : "Aktuell als \(level.title) veröffentlicht")

@@ -214,6 +214,21 @@ sealed class PopupForm : Form
         else ShowNearTray();
     }
 
+    /// <summary>Screenshot-Modus: Popup außerhalb des Bildschirms aufbauen und als PNG speichern.</summary>
+    public void RenderTo(string path)
+    {
+        Location = new Point(-10000, -10000);
+        RefreshView();
+        Show();
+        Application.DoEvents();
+        RefreshView();
+        Application.DoEvents();
+        using var bitmap = new Bitmap(Width, Height);
+        DrawToBitmap(bitmap, new Rectangle(0, 0, Width, Height));
+        bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        Hide();
+    }
+
     public void ShowNearTray()
     {
         store.RescanLocal();
@@ -325,7 +340,7 @@ sealed class PopupForm : Form
 
         ResumeLayout(true);
         updating = false;
-        if (Visible)
+        if (Visible && Left > -10000)
         {
             var area = Screen.FromControl(this).WorkingArea;
             Top = Math.Max(area.Top, area.Bottom - Height - S(12));
@@ -543,7 +558,10 @@ sealed class VersionRow : UserControl
         Control[] shown = [];
         if (store.Downloads.TryGetValue(v.Version, out var fraction))
         {
-            progress.Value = Math.Clamp((int)(fraction * 100), 0, 100);
+            // Wert kurz überschreiten und zurücksetzen: so springt die Leiste ohne die träge Windows-Animation
+            var percent = Math.Clamp((int)(fraction * 100), 0, 100);
+            if (percent < 100) progress.Value = percent + 1;
+            progress.Value = percent;
             shown = [cancel, progress];
         }
         else if (store.Installing.TryGetValue(v.Version, out var text))
@@ -570,16 +588,26 @@ sealed class VersionRow : UserControl
         }
 
         var right = Width - S(10);
+        var sizes = new List<(Control Control, Size Size)>();
         foreach (var c in actionControls) c.Visible = shown.Contains(c);
         foreach (var c in shown)
         {
             var size = c.AutoSize ? c.PreferredSize : c.Size;
             if (c is Button && c.AutoSize) size = new Size(Math.Max(size.Width, c.MinimumSize.Width), Math.Max(size.Height, c.MinimumSize.Height));
             right -= size.Width;
-            c.Location = new Point(right, (Height - size.Height) / 2);
+            c.Location = new Point(right, 0);
+            sizes.Add((c, size));
             right -= S(6);
         }
         subtitle.Width = Math.Max(S(60), right - subtitle.Left);
+
+        // Untertitel bei Bedarf zweizeilig statt abgeschnitten; die Zeile wächst mit.
+        var lineHeight = S(18);
+        var needed = TextRenderer.MeasureText(subtitle.Text, subtitle.Font, new Size(subtitle.Width, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
+        subtitle.Height = needed > lineHeight ? lineHeight * 2 : lineHeight;
+        Height = Math.Max(S(54), subtitle.Bottom + S(5));
+        foreach (var (c, size) in sizes) c.Top = (Height - size.Height) / 2;
     }
 
     static string Subtitle(ConfigVersion v)
