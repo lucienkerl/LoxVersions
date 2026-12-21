@@ -67,7 +67,9 @@ jobs:
         run: |
           ./build.sh
           mkdir -p docs/screens
-          build/LoxVersions.app/Contents/MacOS/LoxVersions --render-screenshots "$PWD/docs/screens"
+          # Deutsches Datumsformat wie auf einem deutschen Mac (der Runner steht auf en_US)
+          build/LoxVersions.app/Contents/MacOS/LoxVersions --render-screenshots "$PWD/docs/screens" \
+            -AppleLocale de_DE -AppleLanguages '(de)'
       - uses: actions/download-artifact@v4
         with:
           name: windows-screens
