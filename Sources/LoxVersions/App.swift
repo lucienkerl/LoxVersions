@@ -100,17 +100,38 @@ struct MenuContent: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .padding(12)
         } else {
+            let pinned = store.pinnedVersions
+            let others = store.otherVersions
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(items) { v in
+                    if !pinned.isEmpty && !others.isEmpty { sectionTitle("Aktuell je Kanal") }
+                    ForEach(pinned) { v in
                         VersionRow(version: v)
-                        if v.id != items.last?.id { Divider().padding(.leading, 12) }
+                        if v.id != pinned.last?.id { Divider().padding(.leading, 12) }
+                    }
+                    if !pinned.isEmpty && !others.isEmpty {
+                        Divider()
+                        sectionTitle("Weitere Versionen")
+                    }
+                    ForEach(others) { v in
+                        VersionRow(version: v)
+                        if v.id != others.last?.id { Divider().padding(.leading, 12) }
                     }
                 }
             }
             .frame(maxHeight: 440)
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+            .padding(.bottom, 2)
     }
 
     private var footer: some View {
@@ -180,7 +201,9 @@ struct VersionRow: View {
                         Circle().fill(.green).frame(width: 7, height: 7).help("Läuft")
                     }
                 }
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .help(subtitle)
             }
             Spacer(minLength: 4)
             actions
@@ -234,7 +257,7 @@ struct VersionRow: View {
             parts.append("verfügbar · \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))")
         }
         if !version.isPublished && !version.history.isEmpty {
-            parts.append("nicht mehr veröffentlicht")
+            parts.append("nicht mehr im Feed")
         } else if version.history.isEmpty {
             parts.append("nie im Feed")
         }

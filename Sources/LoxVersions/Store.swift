@@ -72,6 +72,26 @@ final class Store: ObservableObject {
         versions.filter { $0.isInstalled || $0.isPublished || downloads[$0.version] != nil || installing.contains($0.version) }
     }
 
+    /// Oben angeheftet: je Kanal (Release, Beta, Test) die aktuell veröffentlichte Version,
+    /// sonst die neueste installierte, die diesen Kanal erreicht hat.
+    var pinnedVersions: [ConfigVersion] {
+        let visible = visibleVersions
+        var result: [ConfigVersion] = []
+        for level in Level.allCases.reversed() {
+            let pick = visible.first { $0.currentLevels.contains(level) }
+                ?? visible.filter { $0.isInstalled && $0.highestLevel == level }
+                    .max { VersionNumber.isNewer($1.version, than: $0.version) }
+            if let pick, !result.contains(where: { $0.version == pick.version }) { result.append(pick) }
+        }
+        return result
+    }
+
+    /// Alle übrigen sichtbaren Versionen, neueste zuerst.
+    var otherVersions: [ConfigVersion] {
+        let pinned = Set(pinnedVersions.map(\.version))
+        return visibleVersions.filter { !pinned.contains($0.version) }
+    }
+
     /// Aktuell veröffentlichte Mac-Version je Level.
     func published(_ level: Level) -> String? {
         versions.first { $0.currentLevels.contains(level) }?.version

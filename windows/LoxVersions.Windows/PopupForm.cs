@@ -26,6 +26,8 @@ sealed class PopupForm : Form
     readonly CheckBox deleteZip;
     readonly CheckBox launchAtLogin;
     readonly List<VersionRow> rows = new();
+    readonly List<Label> sectionLabels = new();
+    int pinnedCount = -1;
     bool updating;
     bool dialogOpen;
 
@@ -288,15 +290,24 @@ sealed class PopupForm : Form
         errorPanel.Visible = store.LastError != null;
         errorLabel.Text = store.LastError ?? "";
 
-        var versions = store.VisibleVersions;
-        if (!rows.Select(r => r.VersionId).SequenceEqual(versions.Select(v => v.Version)))
+        // Oben je Kanal die aktuelle Version, darunter der Rest – neueste zuerst.
+        var pinned = store.PinnedVersions;
+        var pinnedIds = pinned.Select(v => v.Version).ToHashSet();
+        var versions = pinned.Concat(store.VisibleVersions.Where(v => !pinnedIds.Contains(v.Version))).ToList();
+        if (pinned.Count != pinnedCount || !rows.Select(r => r.VersionId).SequenceEqual(versions.Select(v => v.Version)))
         {
+            pinnedCount = pinned.Count;
             list.Controls.Clear();
             foreach (var row in rows) row.Dispose();
             rows.Clear();
-            foreach (var v in versions)
+            foreach (var label in sectionLabels) label.Dispose();
+            sectionLabels.Clear();
+            var showSections = pinned.Count > 0 && versions.Count > pinned.Count;
+            for (var i = 0; i < versions.Count; i++)
             {
-                var row = new VersionRow(store, v.Version, scale, ContentWidth - SystemInformation.VerticalScrollBarWidth, this);
+                if (showSections && i == 0) list.Controls.Add(SectionLabel("Aktuell je Kanal"));
+                if (showSections && i == pinned.Count) list.Controls.Add(SectionLabel("Weitere Versionen"));
+                var row = new VersionRow(store, versions[i].Version, scale, ContentWidth - SystemInformation.VerticalScrollBarWidth, this);
                 rows.Add(row);
                 list.Controls.Add(row);
             }
@@ -304,7 +315,8 @@ sealed class PopupForm : Form
         }
         foreach (var (row, v) in rows.Zip(versions)) row.UpdateFrom(v);
 
-        var rowsHeight = rows.Count == 0 ? emptyLabel.Height + S(16) : rows.Sum(r => r.Height + r.Margin.Vertical);
+        var rowsHeight = rows.Count == 0 ? emptyLabel.Height + S(16)
+            : rows.Sum(r => r.Height + r.Margin.Vertical) + sectionLabels.Sum(l => l.Height + l.Margin.Vertical);
         list.Height = Math.Min(rowsHeight, S(440));
 
         autoDownload.Checked = store.AutoDownload;
@@ -319,6 +331,21 @@ sealed class PopupForm : Form
             Top = Math.Max(area.Top, area.Bottom - Height - S(12));
         }
         Invalidate();
+    }
+
+    Label SectionLabel(string text)
+    {
+        var label = new Label
+        {
+            Text = text, AutoSize = false,
+            Size = new Size(ContentWidth - SystemInformation.VerticalScrollBarWidth - S(12), S(20)),
+            Margin = new Padding(S(12), S(6), 0, 0),
+            ForeColor = SystemColors.GrayText,
+            Font = new Font("Segoe UI Semibold", 8.25f),
+            TextAlign = ContentAlignment.BottomLeft,
+        };
+        sectionLabels.Add(label);
+        return label;
     }
 
     static string Relative(DateTimeOffset date)
@@ -510,7 +537,7 @@ sealed class VersionRow : UserControl
         running.Location = new Point(x, S(8));
 
         subtitle.Text = Subtitle(v);
-        tips.SetToolTip(subtitle, v.InstalledPath ?? "");
+        tips.SetToolTip(subtitle, v.InstalledPath is { } path ? $"{subtitle.Text}\n{path}" : subtitle.Text);
 
         // Aktionen von rechts nach links
         Control[] shown = [];
@@ -568,7 +595,7 @@ sealed class VersionRow : UserControl
         {
             parts.Add($"verfügbar · {size / 1_000_000} MB");
         }
-        if (!v.IsPublished && v.History.Count > 0) parts.Add("nicht mehr veröffentlicht");
+        if (!v.IsPublished && v.History.Count > 0) parts.Add("nicht mehr im Feed");
         else if (v.History.Count == 0) parts.Add("nie im Feed");
         return string.Join(" · ", parts);
     }

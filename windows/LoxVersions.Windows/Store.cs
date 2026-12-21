@@ -180,6 +180,26 @@ public sealed class Store
         .Where(v => v.IsInstalled || v.IsPublished || Downloads.ContainsKey(v.Version) || Installing.ContainsKey(v.Version))
         .ToList();
 
+    /// <summary>Oben angeheftet: je Kanal (Release, Beta, Test) die aktuell veröffentlichte Version,
+    /// sonst die neueste installierte, die diesen Kanal erreicht hat.</summary>
+    public List<ConfigVersion> PinnedVersions
+    {
+        get
+        {
+            var visible = VisibleVersions;
+            var result = new List<ConfigVersion>();
+            foreach (var level in new[] { Level.Release, Level.Beta, Level.Test })
+            {
+                var pick = visible.FirstOrDefault(v => v.CurrentLevels.Contains(level))
+                    ?? visible.Where(v => v.IsInstalled && v.HighestLevel == level)
+                        .OrderByDescending(v => v.Version, Comparer<string>.Create(VersionNumber.Compare))
+                        .FirstOrDefault();
+                if (pick != null && !result.Any(r => r.Version == pick.Version)) result.Add(pick);
+            }
+            return result;
+        }
+    }
+
     public string? Published(Level level) => Versions.FirstOrDefault(v => v.CurrentLevels.Contains(level))?.Version;
 
     public bool IsRunning(ConfigVersion v) => v.InstalledPath != null && runningDirs.Contains(Normalize(v.InstalledPath));
