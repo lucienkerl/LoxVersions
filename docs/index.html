@@ -10,6 +10,14 @@
 <meta property="og:image" content="https://lucienkerl.github.io/LoxVersions/screens/mac-desktop.png">
 <meta property="og:type" content="website">
 <link rel="icon" href="icon.png">
+<script>
+  // Vor dem ersten Zeichnen: Windows-Besucher sehen gleich die Windows-Ansicht (kein Umspringen)
+  (function () {
+    var os = new URLSearchParams(location.search).get('os');
+    var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent;
+    if (os === 'win' || (os !== 'mac' && /win/i.test(p))) document.documentElement.classList.add('os-win');
+  })();
+</script>
 <style>
   @font-face {
     font-family: Archivo;
@@ -53,7 +61,8 @@
   .intro { display: grid; grid-template-columns: 1fr minmax(0, 500px); gap: 60px; padding: 34px var(--pad) 0; align-items: end; }
   h1 { font-weight: 800; font-size: clamp(40px, 5vw, 72px); line-height: .96; letter-spacing: -.035em; text-wrap: balance; }
   .side p { font-size: 20px; line-height: 1.45; color: var(--ink-2); }
-  .dl { display: flex; gap: 12px; margin-top: 22px; }
+  .dl { display: flex; gap: 12px; margin-top: 14px; }
+  .dl a:not(.primary) { flex: .7; }
   .dl a { flex: 1; display: block; padding: 14px 18px; border-radius: 8px; text-decoration: none; background: var(--module);
           box-shadow: 0 2px 0 var(--cab-dark), 0 10px 20px -12px rgba(0,0,0,.35); transition: transform .12s ease-out; }
   .dl a:hover { transform: translateY(-1px); }
@@ -66,7 +75,7 @@
   /* Montageplatte mit den beiden Abbildungen */
   .plate { margin: 48px var(--pad) 0; background: var(--plate); border-radius: 10px; padding: 44px 40px 34px;
            box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.08);
-           display: grid; grid-template-columns: 1.75fr 1fr minmax(240px, 1fr); gap: 40px; align-items: start; position: relative; }
+           display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); gap: 28px 64px; align-items: start; position: relative; }
   .plate::before, .plate::after { content: ""; position: absolute; top: 14px; width: 10px; height: 10px; border-radius: 50%;
            background: radial-gradient(#8e938f 35%, #b3b6b0 38%); }
   .plate::before { left: 14px; } .plate::after { right: 14px; }
@@ -98,9 +107,12 @@
   .spec dd { font-size: 16px; }
 
   /* Zustände */
-  .tabs { margin-top: 24px; display: inline-flex; background: var(--plate); border-radius: 8px; padding: 4px; gap: 4px; }
-  .tabs button { font: 600 15px Archivo, sans-serif; color: var(--ink); border: 0; background: none; padding: 7px 16px; border-radius: 6px; cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: var(--module); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .ostoggle { display: inline-flex; background: var(--plate); border-radius: 8px; padding: 4px; gap: 4px; }
+  .ostoggle button { font: 600 15px Archivo, sans-serif; color: var(--ink); border: 0; background: none; padding: 7px 16px; border-radius: 6px; cursor: pointer; }
+  .ostoggle button[aria-pressed="true"] { background: var(--module); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .side .ostoggle { margin-top: 22px; background: var(--cab-dark); }
+  .plate .ostoggle { grid-column: 1 / -1; justify-self: start; background: var(--cab-dark); }
+  #zustaende .ostoggle { margin-top: 24px; }
   .grid { margin-top: 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
   .tile { background: var(--plate); border-radius: 10px; padding: 14px; text-decoration: none; display: block; }
   .tile .frame { display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 8px; background: var(--module); box-shadow: 0 14px 26px -18px rgba(0,0,0,.45); }
@@ -109,17 +121,15 @@
   .tile .num { display: block; margin-top: 12px; font-weight: 700; font-stretch: 80%; font-size: 13px; letter-spacing: .04em; color: var(--ink-2); }
   .tile strong { display: block; font-weight: 700; font-size: 17px; margin-top: 2px; }
   .tile > span:last-child { font-size: 14px; line-height: 1.4; color: var(--ink-2); }
-  [data-os="win"] { display: none; }
-  .os-win [data-os="mac"] { display: none; }
-  .os-win [data-os="win"] { display: revert; }
+  /* System: macOS oder Windows, vorausgewählt nach dem Gerät des Besuchers */
+  html:not(.os-win) [data-os="win"], html.os-win [data-os="mac"] { display: none !important; }
 
   footer { margin-top: 90px; padding: 26px var(--pad) 34px; border-top: 1.5px solid var(--cab-dark); display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
   footer .r { margin-left: auto; }
 
   @media (max-width: 1080px) {
     .intro { grid-template-columns: 1fr; gap: 24px; }
-    .plate { grid-template-columns: 1.6fr 1fr; }
-    .legend { grid-column: 1 / -1; }
+    .plate { grid-template-columns: minmax(0, 640px); justify-content: center; }
     .legend ol { grid-template-columns: repeat(2, 1fr); }
     .grid { grid-template-columns: repeat(2, 1fr); }
   }
@@ -152,23 +162,40 @@
     <div class="side">
       <p lang="de">Release, Beta und Test von Loxone Config parallel installiert und mit einem Klick gestartet, aus der Mac-Menüleiste oder dem Windows-Infobereich.</p>
       <p lang="en">Release, Beta and Test of Loxone Config installed side by side and started with one click, from the Mac menu bar or the Windows notification area.</p>
-      <div class="dl">
+      <div class="ostoggle" role="group" aria-label="System">
+      <button type="button" aria-pressed="true" data-os-tab="mac">macOS</button>
+      <button type="button" aria-pressed="false" data-os-tab="win">Windows</button>
+    </div>
+      <div class="dl" data-os="mac">
         <a class="primary" href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions.dmg">
           <strong><span lang="de">Download für macOS</span><span lang="en">Download for macOS</span></strong>
           <small><span lang="de">DMG · notarisiert · macOS 14+, Apple Silicon</span><span lang="en">DMG · notarized · macOS 14+, Apple Silicon</span></small>
         </a>
-        <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe">
+        <a href="https://github.com/lucienkerl/LoxVersions/releases">
+          <strong><span lang="de">Alle Releases</span><span lang="en">All releases</span></strong>
+          <small><span lang="de">ältere Versionen, Änderungen</span><span lang="en">older versions, changes</span></small>
+        </a>
+      </div>
+      <div class="dl" data-os="win">
+        <a class="primary" href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-x64.exe">
           <strong><span lang="de">Download für Windows</span><span lang="en">Download for Windows</span></strong>
           <small><span lang="de">x64 · Windows 10/11 · ohne Admin-Rechte</span><span lang="en">x64 · Windows 10/11 · no admin rights</span></small>
         </a>
+        <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe">
+          <strong>ARM64</strong>
+          <small><span lang="de">für Windows auf ARM, z. B. Surface</span><span lang="en">for Windows on ARM, e.g. Surface</span></small>
+        </a>
       </div>
-      <p class="fine" lang="de">Immer die neueste Version. Windows auf ARM: <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe">ARM64-Download</a>. Kostenlos und Open Source, <a href="https://github.com/lucienkerl/LoxVersions">Quellcode auf GitHub</a>.</p>
-      <p class="fine" lang="en">Always the latest version. Windows on ARM: <a href="https://github.com/lucienkerl/LoxVersions/releases/latest/download/LoxVersions-win-arm64.exe">ARM64 download</a>. Free and open source, <a href="https://github.com/lucienkerl/LoxVersions">source on GitHub</a>.</p>
+      <p class="fine"><span lang="de">Immer die neueste Version. Kostenlos und Open Source,</span><span lang="en">Always the latest version. Free and open source,</span> <a href="https://github.com/lucienkerl/LoxVersions"><span lang="de">Quellcode auf GitHub</span><span lang="en">source on GitHub</span></a>.</p>
     </div>
   </section>
 
-  <section class="plate" aria-label="Abbildungen">
-    <figure>
+  <section class="plate" aria-label="Abbildung">
+    <div class="ostoggle" role="group" aria-label="System">
+      <button type="button" aria-pressed="true" data-os-tab="mac">macOS</button>
+      <button type="button" aria-pressed="false" data-os-tab="win">Windows</button>
+    </div>
+    <figure data-os="mac">
       <div class="shot">
         <img src="screens/mac-desktop.png" width="1280" height="1514" alt="LoxVersions öffnet sich aus der Mac-Menüleiste und listet Release, Beta und Test">
         <span class="mk" style="left:54%;top:1.6%">1</span>
@@ -179,25 +206,25 @@
       </div>
       <figcaption><b><span lang="de">Abb. 1</span><span lang="en">Fig. 1</span></b> · <span lang="de">macOS, Menüleiste</span><span lang="en">macOS, menu bar</span></figcaption>
     </figure>
-    <figure>
+    <figure data-os="win">
       <div class="shot">
-        <img src="screens/windows-desktop.png" width="640" height="778" alt="LoxVersions öffnet sich aus dem Windows-Infobereich">
+        <img src="screens/windows-desktop.png" width="640" height="778" alt="LoxVersions öffnet sich aus dem Windows-Infobereich und listet Release, Beta und Test">
         <span class="mk" style="left:59%;top:96.9%">1</span>
         <span class="mk" style="left:25%;top:14.4%">2</span>
         <span class="mk" style="left:25%;top:21.6%">3</span>
         <span class="mk" style="left:25%;top:32.6%">4</span>
         <span class="mk" style="left:73.4%;top:85.9%">5</span>
       </div>
-      <figcaption><b><span lang="de">Abb. 2</span><span lang="en">Fig. 2</span></b> · <span lang="de">Windows, Infobereich</span><span lang="en">Windows, notification area</span></figcaption>
+      <figcaption><b><span lang="de">Abb. 1</span><span lang="en">Fig. 1</span></b> · <span lang="de">Windows, Infobereich</span><span lang="en">Windows, notification area</span></figcaption>
     </figure>
     <div class="legend">
       <h2><span lang="de">Legende · Beispieldaten</span><span lang="en">Legend · sample data</span></h2>
       <ol>
-        <li><i>1</i><span><strong><span lang="de">Lebt in der Menüleiste</span><span lang="en">Lives in the menu bar</span></strong><span lang="de">Auf Windows im Infobereich neben der Uhr. Ein Klick öffnet die Liste.</span><span lang="en">On Windows in the notification area next to the clock. One click opens the list.</span></span></li>
-        <li><i>2</i><span><strong><span lang="de">Was Loxone gerade veröffentlicht</span><span lang="en">What Loxone publishes right now</span></strong><span lang="de"><em class="chip r">Release</em> <em class="chip b">Beta</em> <em class="chip t">Test</em> direkt aus dem Update-Feed, alle 30 Minuten geprüft.</span><span lang="en"><em class="chip r">Release</em> <em class="chip b">Beta</em> <em class="chip t">Test</em> straight from the update feed, checked every 30 minutes.</span></span></li>
-        <li><i>3</i><span><strong><span lang="de">Aktuell je Kanal ganz oben</span><span lang="en">Current per channel on top</span></strong><span lang="de">Die Release für Kunden bleibt oben, egal wie viele Tests darunter liegen.</span><span lang="en">The release for customers stays on top, however many tests pile up below.</span></span></li>
-        <li><i>4</i><span><strong><span lang="de">Ein Klick startet sie</span><span lang="en">One click starts it</span></strong><span lang="de">Mehrere Versionen dürfen gleichzeitig laufen. Fehlt eine, lädt der Klick sie.</span><span lang="en">Several versions may run at once. If one is missing, the click downloads it.</span></span></li>
-        <li><i>5</i><span><strong><span lang="de">Aufräumen</span><span lang="en">Clean up</span></strong><span lang="de">Alte Test- und Beta-Versionen oder unbekannte Ordner in einem Schritt entfernen.</span><span lang="en">Remove old Test and Beta versions or unknown folders in one go.</span></span></li>
+        <li><i>1</i><span><strong><span data-os="mac"><span lang="de">Lebt in der Menüleiste</span><span lang="en">Lives in the menu bar</span></span><span data-os="win"><span lang="de">Lebt im Infobereich</span><span lang="en">Lives in the notification area</span></span></strong><span><span lang="de">Ein Klick auf das Symbol öffnet die Liste.</span><span lang="en">One click on the icon opens the list.</span></span></span></li>
+        <li><i>2</i><span><strong><span lang="de">Was Loxone gerade veröffentlicht</span><span lang="en">What Loxone publishes right now</span></strong><span><span lang="de"><em class="chip r">Release</em> <em class="chip b">Beta</em> <em class="chip t">Test</em> direkt aus dem Update-Feed, alle 30 Minuten geprüft.</span><span lang="en"><em class="chip r">Release</em> <em class="chip b">Beta</em> <em class="chip t">Test</em> straight from the update feed, checked every 30 minutes.</span></span></span></li>
+        <li><i>3</i><span><strong><span lang="de">Aktuell je Kanal ganz oben</span><span lang="en">Current per channel on top</span></strong><span><span lang="de">Die Release für Kunden bleibt oben, egal wie viele Tests darunter liegen.</span><span lang="en">The release for customers stays on top, however many tests pile up below.</span></span></span></li>
+        <li><i>4</i><span><strong><span lang="de">Ein Klick startet sie</span><span lang="en">One click starts it</span></strong><span><span lang="de">Mehrere Versionen dürfen gleichzeitig laufen. Fehlt eine, lädt der Klick sie.</span><span lang="en">Several versions may run at once. If one is missing, the click downloads it.</span></span></span></li>
+        <li><i>5</i><span><strong><span lang="de">Aufräumen</span><span lang="en">Clean up</span></strong><span><span lang="de">Alte Test- und Beta-Versionen oder unbekannte Ordner in einem Schritt entfernen.</span><span lang="en">Remove old Test and Beta versions or unknown folders in one go.</span></span></span></li>
       </ol>
     </div>
   </section>
@@ -217,20 +244,20 @@
   <section class="block" id="zustaende">
     <h2><span lang="de">Jeder Zustand, den die App kennt.</span><span lang="en">Every state the app knows.</span></h2>
     <p><span lang="de">Mit Beispieldaten, automatisch aus der aktuellen Version erzeugt.</span><span lang="en">With sample data, generated automatically from the current version.</span></p>
-    <div class="tabs" role="tablist" aria-label="System">
-      <button type="button" role="tab" aria-selected="true" data-os-tab="mac">macOS</button>
-      <button type="button" role="tab" aria-selected="false" data-os-tab="win">Windows</button>
+    <div class="ostoggle" role="group" aria-label="System">
+      <button type="button" aria-pressed="true" data-os-tab="mac">macOS</button>
+      <button type="button" aria-pressed="false" data-os-tab="win">Windows</button>
     </div>
-    <div class="grid" id="states">
-      <a class="tile" href="screens/mac-download.png" data-os="mac"><span class="frame"><img src="screens/mac-download.png" alt="Eine neue Testversion wird geladen" loading="lazy"></span><span class="num">ABB. 3</span><strong><span lang="de">Lädt herunter</span><span lang="en">Downloading</span></strong><span><span lang="de">Neue Testversion mit Fortschritt, danach geprüft und installiert.</span><span lang="en">New test version with progress, then verified and installed.</span></span></a>
-      <a class="tile" href="screens/mac-update.png" data-os="mac"><span class="frame"><img src="screens/mac-update.png" alt="Hinweis auf eine neue LoxVersions-Version" loading="lazy"></span><span class="num">ABB. 4</span><strong><span lang="de">Update verfügbar</span><span lang="en">Update available</span></strong><span><span lang="de">Neue LoxVersions-Version mit einem Klick.</span><span lang="en">New LoxVersions release in one click.</span></span></a>
-      <a class="tile" href="screens/mac-first.png" data-os="mac"><span class="frame"><img src="screens/mac-first.png" alt="Erster Start ohne installierte Versionen" loading="lazy"></span><span class="num">ABB. 5</span><strong><span lang="de">Erster Start</span><span lang="en">First launch</span></strong><span><span lang="de">Alles Veröffentlichte ist einen Klick entfernt.</span><span lang="en">Everything published is one click away.</span></span></a>
-      <a class="tile" href="screens/mac-overview-dark.png" data-os="mac"><span class="frame"><img src="screens/mac-overview-dark.png" alt="Die Liste im dunklen Erscheinungsbild" loading="lazy"></span><span class="num">ABB. 6</span><strong><span lang="de">Dunkel</span><span lang="en">Dark mode</span></strong><span><span lang="de">Folgt dem Erscheinungsbild von macOS.</span><span lang="en">Follows the macOS appearance.</span></span></a>
+    <div class="grid">
+      <a class="tile" href="screens/mac-download.png" data-os="mac"><span class="frame"><img src="screens/mac-download.png" alt="Eine neue Testversion wird geladen" loading="lazy"></span><span class="num">ABB. 2</span><strong><span lang="de">Lädt herunter</span><span lang="en">Downloading</span></strong><span><span lang="de">Neue Testversion mit Fortschritt, danach geprüft und installiert.</span><span lang="en">New test version with progress, then verified and installed.</span></span></a>
+      <a class="tile" href="screens/mac-update.png" data-os="mac"><span class="frame"><img src="screens/mac-update.png" alt="Hinweis auf eine neue LoxVersions-Version" loading="lazy"></span><span class="num">ABB. 3</span><strong><span lang="de">Update verfügbar</span><span lang="en">Update available</span></strong><span><span lang="de">Neue LoxVersions-Version mit einem Klick.</span><span lang="en">New LoxVersions release in one click.</span></span></a>
+      <a class="tile" href="screens/mac-first.png" data-os="mac"><span class="frame"><img src="screens/mac-first.png" alt="Erster Start ohne installierte Versionen" loading="lazy"></span><span class="num">ABB. 4</span><strong><span lang="de">Erster Start</span><span lang="en">First launch</span></strong><span><span lang="de">Alles Veröffentlichte ist einen Klick entfernt.</span><span lang="en">Everything published is one click away.</span></span></a>
+      <a class="tile" href="screens/mac-overview-dark.png" data-os="mac"><span class="frame"><img src="screens/mac-overview-dark.png" alt="Die Liste im dunklen Erscheinungsbild" loading="lazy"></span><span class="num">ABB. 5</span><strong><span lang="de">Dunkel</span><span lang="en">Dark mode</span></strong><span><span lang="de">Folgt dem Erscheinungsbild von macOS.</span><span lang="en">Follows the macOS appearance.</span></span></a>
 
-      <a class="tile" href="screens/windows-download.png" data-os="win"><span class="frame"><img src="screens/windows-download.png" alt="Eine neue Testversion wird geladen" loading="lazy"></span><span class="num">ABB. 3</span><strong><span lang="de">Lädt herunter</span><span lang="en">Downloading</span></strong><span><span lang="de">Installiert still im Hintergrund, eine Abfrage der Benutzerkontensteuerung.</span><span lang="en">Installs silently in the background after one UAC prompt.</span></span></a>
-      <a class="tile" href="screens/windows-update.png" data-os="win"><span class="frame"><img src="screens/windows-update.png" alt="Hinweis auf eine neue LoxVersions-Version" loading="lazy"></span><span class="num">ABB. 4</span><strong><span lang="de">Update verfügbar</span><span lang="en">Update available</span></strong><span><span lang="de">Lädt, prüft die Prüfsumme und startet neu.</span><span lang="en">Downloads, verifies the checksum and restarts.</span></span></a>
-      <a class="tile" href="screens/windows-first.png" data-os="win"><span class="frame"><img src="screens/windows-first.png" alt="Erster Start mit Angebot zur festen Installation" loading="lazy"></span><span class="num">ABB. 5</span><strong><span lang="de">Erster Start</span><span lang="en">First launch</span></strong><span><span lang="de">Bietet an, sich mit Startmenü-Eintrag fest zu installieren.</span><span lang="en">Offers to install itself with a Start menu entry.</span></span></a>
-      <a class="tile" href="screens/windows-overview.png" data-os="win"><span class="frame"><img src="screens/windows-overview.png" alt="Die Liste mit allen Versionen" loading="lazy"></span><span class="num">ABB. 6</span><strong><span lang="de">Alltag</span><span lang="en">Everyday</span></strong><span><span lang="de">Zwei Versionen laufen, die grünen Punkte zeigen welche.</span><span lang="en">Two versions running, the green dots show which.</span></span></a>
+      <a class="tile" href="screens/windows-download.png" data-os="win"><span class="frame"><img src="screens/windows-download.png" alt="Eine neue Testversion wird geladen" loading="lazy"></span><span class="num">ABB. 2</span><strong><span lang="de">Lädt herunter</span><span lang="en">Downloading</span></strong><span><span lang="de">Installiert still im Hintergrund, eine Abfrage der Benutzerkontensteuerung.</span><span lang="en">Installs silently in the background after one UAC prompt.</span></span></a>
+      <a class="tile" href="screens/windows-update.png" data-os="win"><span class="frame"><img src="screens/windows-update.png" alt="Hinweis auf eine neue LoxVersions-Version" loading="lazy"></span><span class="num">ABB. 3</span><strong><span lang="de">Update verfügbar</span><span lang="en">Update available</span></strong><span><span lang="de">Lädt, prüft die Prüfsumme und startet neu.</span><span lang="en">Downloads, verifies the checksum and restarts.</span></span></a>
+      <a class="tile" href="screens/windows-first.png" data-os="win"><span class="frame"><img src="screens/windows-first.png" alt="Erster Start mit Angebot zur festen Installation" loading="lazy"></span><span class="num">ABB. 4</span><strong><span lang="de">Erster Start</span><span lang="en">First launch</span></strong><span><span lang="de">Bietet an, sich mit Startmenü-Eintrag fest zu installieren.</span><span lang="en">Offers to install itself with a Start menu entry.</span></span></a>
+      <a class="tile" href="screens/windows-overview.png" data-os="win"><span class="frame"><img src="screens/windows-overview.png" alt="Die Liste mit allen Versionen" loading="lazy"></span><span class="num">ABB. 5</span><strong><span lang="de">Alltag</span><span lang="en">Everyday</span></strong><span><span lang="de">Zwei Versionen laufen, die grünen Punkte zeigen welche.</span><span lang="en">Two versions running, the green dots show which.</span></span></a>
     </div>
   </section>
   </main>
@@ -255,14 +282,15 @@
   setLang(asked === 'en' || asked === 'de' ? asked : saved || (navigator.language.startsWith('de') ? 'de' : 'en'));
   document.querySelectorAll('[data-set-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.setLang)));
 
-  // Zustände: macOS oder Windows; Voreinstellung nach System des Besuchers
-  const states = document.getElementById('states');
+  // System: ?os=win|mac, sonst nach Gerät (Windows → Windows, alles andere → macOS)
   function setOS(os) {
-    states.classList.toggle('os-win', os === 'win');
-    document.querySelectorAll('[data-os-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.osTab === os)));
+    root.classList.toggle('os-win', os === 'win');
+    document.querySelectorAll('[data-os-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.osTab === os)));
   }
   document.querySelectorAll('[data-os-tab]').forEach(b => b.addEventListener('click', () => setOS(b.dataset.osTab)));
-  if (/Windows/.test(navigator.userAgent)) setOS('win');
+  const askedOS = new URLSearchParams(location.search).get('os');
+  const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent;
+  setOS(askedOS === 'win' || askedOS === 'mac' ? askedOS : /win/i.test(platform) ? 'win' : 'mac');
 </script>
 </body>
 </html>
