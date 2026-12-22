@@ -186,7 +186,7 @@
           <small><span lang="de">für Windows auf ARM, z. B. Surface</span><span lang="en">for Windows on ARM, e.g. Surface</span></small>
         </a>
       </div>
-      <p class="fine"><span lang="de">Immer die neueste Version. Kostenlos und Open Source,</span><span lang="en">Always the latest version. Free and open source,</span> <a href="https://github.com/lucienkerl/LoxVersions"><span lang="de">Quellcode auf GitHub</span><span lang="en">source on GitHub</span></a>.</p>
+      <p class="fine"><span lang="de">Immer die neueste Version. Kostenlos und Open Source,</span><span lang="en">Always the latest version. Free and open source,</span> <a href="https://github.com/lucienkerl/LoxVersions"><span lang="de">Quellcode auf GitHub</span><span lang="en">source on GitHub</span></a>.<span id="downloads" hidden> <span lang="de"></span><span lang="en"></span></span></p>
     </div>
   </section>
 
@@ -291,6 +291,26 @@
   const askedOS = new URLSearchParams(location.search).get('os');
   const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent;
   setOS(askedOS === 'win' || askedOS === 'mac' ? askedOS : /win/i.test(platform) ? 'win' : 'mac');
+
+  // Download-Zahl: öffentlicher Zähler der GitHub-Releases, ohne Prüfsummen-Dateien.
+  // Erst ab MIN_DOWNLOADS sichtbar; ist GitHub nicht erreichbar, bleibt sie weg.
+  const MIN_DOWNLOADS = 100;
+  async function showDownloads() {
+    const el = document.getElementById('downloads');
+    el.hidden = true;
+    try {
+      const res = await fetch('https://api.github.com/repos/lucienkerl/LoxVersions/releases?per_page=100');
+      if (!res.ok) return;
+      const total = (await res.json()).flatMap(r => r.assets)
+        .filter(a => /\.(dmg|exe)$/.test(a.name))
+        .reduce((sum, a) => sum + a.download_count, 0);
+      if (total < MIN_DOWNLOADS) return;
+      el.querySelector('[lang="de"]').textContent = `Bisher ${total.toLocaleString('de-DE')} Downloads.`;
+      el.querySelector('[lang="en"]').textContent = `${total.toLocaleString('en-US')} downloads so far.`;
+      el.hidden = false;
+    } catch {}
+  }
+  showDownloads();
 </script>
 </body>
 </html>

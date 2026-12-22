@@ -19,6 +19,7 @@ Für macOS (Menüleiste) und Windows (Infobereich).
 <br>
 
 [![Release](https://img.shields.io/github/v/release/lucienkerl/LoxVersions?label=Version&color=2ea44f)](../../releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/lucienkerl/LoxVersions/total?label=Downloads&color=2ea44f)](../../releases)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue)](LICENSE)
 
 </div>
